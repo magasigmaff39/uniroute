@@ -8,6 +8,7 @@ import type { ApplicantProfile, University } from '../types';
 import { estimateWithProjections } from '../../shared/logic/chance.js';
 import { universitiesApi, aiApi, ApiError, type NewsAnalysis, type SocialAnalysis } from '../lib/api';
 import { useI18n } from '../i18n/I18nContext';
+import { ChanceScale } from './radar/parts';
 
 interface UniversityDetailsProps {
   uni: University;
@@ -72,7 +73,7 @@ const Chips: React.FC<{ items: string[]; tone?: 'neutral' | 'good' | 'bad' | 'wa
   );
 };
 
-const microLabel = 'text-[11px] uppercase tracking-[0.06em] font-semibold text-slate-500 dark:text-zinc-400';
+const microLabel = 'ar-micro text-slate-500 dark:text-zinc-400';
 const textLink = 'text-blue-700 dark:text-blue-300 hover:underline underline-offset-2';
 
 export const UniversityDetails: React.FC<UniversityDetailsProps> = ({ uni, profile }) => {
@@ -208,15 +209,13 @@ export const UniversityDetails: React.FC<UniversityDetailsProps> = ({ uni, profi
             <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-zinc-300"><Target className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" /> {t('uni.chance')}</span>
             <span className={`text-xl font-bold tabular-nums ${probTone}`}>{estimate.probability}%</span>
           </div>
-          <div className="w-full bg-slate-100 dark:bg-zinc-800 rounded-full h-1.5 overflow-hidden">
-            <div className="bg-blue-600 dark:bg-blue-500 h-full rounded-full transition-[width] duration-500" style={{ width: `${estimate.probability}%` }} />
-          </div>
+          <ChanceScale value={estimate.probability} />
           <details className="text-xs">
             <summary className="cursor-pointer text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-white">{t('uni.chanceFactors')} ({estimate.factors.length})</summary>
             <ul className="mt-1.5 space-y-1">
               {estimate.factors.map((f, i) => (
                 <li key={i} className="flex items-start justify-between gap-2">
-                  <span className="text-slate-700 dark:text-zinc-300">{f.note}</span>
+                  <span className="text-slate-700 dark:text-zinc-300">{tx(f.note)}</span>
                   <span className={`tabular-nums font-semibold shrink-0 ${f.impact >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`}>{f.impact > 0 ? '+' : ''}{f.impact}</span>
                 </li>
               ))}
@@ -263,7 +262,7 @@ export const UniversityDetails: React.FC<UniversityDetailsProps> = ({ uni, profi
 
       {/* Projections & prep plan when tests are missing */}
       {(estimate.projections || estimate.prepPlan) && (
-        <div className="p-4 rounded-xl border border-blue-100 bg-blue-50/60 dark:border-blue-500/20 dark:bg-blue-500/10 space-y-3">
+        <div className="p-4 rounded-xl ar-callout space-y-3">
           {estimate.projections && (
             <div>
               <div className="text-xs font-semibold text-blue-800 dark:text-blue-200 mb-1.5">{t('uni.projections')}</div>

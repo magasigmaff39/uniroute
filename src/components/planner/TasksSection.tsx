@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Circle, Clock, Loader2, Plus, ListPlus, Trash2, CalendarDays, FileText, Trophy, CalendarClock, ListChecks, AlertCircle } from 'lucide-react';
+import { CheckCircle2, Circle, Clock, Loader2, Plus, ListPlus, Trash2, CalendarDays, FileText, Trophy, CalendarClock, ListChecks } from 'lucide-react';
 import type { ApplicantProfile, DeadlineItem, NavTarget, TaskCategory, University, UserTask } from '../../types';
 import type { Planner } from '../../hooks/usePlanner';
 import type { TasksStore } from '../../hooks/useTasks';
@@ -10,7 +10,8 @@ import { UNIVERSITY_BY_ID } from '../../data/universities';
 import { useI18n } from '../../i18n/I18nContext';
 import { useToast } from '../../context/ToastContext';
 import { UniversityCrest } from '../ui/UniversityCrest';
-import { EmptyState, SectionHeader } from '../cabinet/ui';
+import { EmptyState, ErrorState, SectionHeader } from '../cabinet/ui';
+import { ListSkeleton } from '../ui/Lazy';
 import { StatTile, chipCls, daysText, describeApiError, formatDate } from './ui';
 
 interface TasksSectionProps {
@@ -303,21 +304,13 @@ export const TasksSection: React.FC<TasksSectionProps> = ({ profile, universitie
         </select>
       </div>
 
-      {loadError && (
-        <div className="ar-notice ar-notice-error" role="alert">
-          <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> <span className="min-w-0">{loadError}</span>
-        </div>
-      )}
-      {tasks.loading && !list.length && (
-        <div className="text-sm text-slate-500 dark:text-zinc-400 flex items-center gap-2 justify-center py-6" aria-live="polite">
-          <Loader2 className="w-4 h-4 animate-spin" /> {t('common.loading')}
-        </div>
-      )}
+      {loadError && <ErrorState title={loadError} retry={t('common.retry')} onRetry={() => void tasks.reload()} />}
+      {tasks.loading && !list.length && <ListSkeleton rows={4} tile={false} />}
 
       {!tasks.loading && !list.length && !loadError ? (
-        <EmptyState icon={<ListChecks className="w-6 h-6" />} title={t('tasks.empty.title')} text={t('tasks.empty.text')} cta={t('tasks.generate')} onClick={generate} />
+        <EmptyState icon={<ListChecks className="w-5 h-5" />} title={t('tasks.empty.title')} text={t('tasks.empty.text')} cta={t('tasks.generate')} onClick={generate} />
       ) : visible.length === 0 && list.length ? (
-        <p className="text-sm text-slate-500 dark:text-zinc-400 text-center py-6">{filter === 'open' ? t('tasks.allDone') : t('dl.noMatches')}</p>
+        <p className="ar-empty !py-8 text-sm text-slate-500 dark:text-zinc-400">{filter === 'open' ? t('tasks.allDone') : t('dl.noMatches')}</p>
       ) : (
         <ul className="space-y-2">
           {visible.map((task) => {

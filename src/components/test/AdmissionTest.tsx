@@ -2,7 +2,7 @@
 // applicant tells the system about themselves (name, school, GPA, exams, achievements, goals, universities);
 // every answer lands in the profile, and the AI verdict follows right after the last step.
 import React, { useMemo, useState } from 'react';
-import { AlertCircle, ArrowLeft, ArrowRight, UserRound, School, Languages, Trophy, Target, GraduationCap, Lightbulb, Search, X, Check, ClipboardList } from 'lucide-react';
+import { AlertCircle, ArrowLeft, ArrowRight, UserRound, School, Languages, Trophy, Target, GraduationCap, Lightbulb, Search, X, Check } from 'lucide-react';
 import type { ApplicantProfile, DiagnosticResult, NavTarget, PortfolioItem, ProfileFact } from '../../types';
 import type { UserAccount } from '../../lib/auth';
 import { withAnswers, type Completeness } from '../../utils/profileInsights';
@@ -240,7 +240,7 @@ export const AdmissionTest: React.FC<AdmissionTestProps> = ({
     }
   };
 
-  if (phase === 'analyzing') return <TestAnalyzing />;
+  if (phase === 'analyzing') return <TestAnalyzing profile={profile} />;
   if (phase === 'result') {
     return <TestResult currentUser={currentUser} profile={profile} diagnostic={diagnostic} onRetake={restart} onHome={onHome} onRegister={onRegister} onNavigate={onNavigate} />;
   }
@@ -253,25 +253,24 @@ export const AdmissionTest: React.FC<AdmissionTestProps> = ({
       {/* Header: what this is and where we are */}
       <div className="flex items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="ar-kicker inline-flex items-center gap-1.5">
-            <ClipboardList className="w-4 h-4" /> {t('test.kicker')}
-          </p>
-          <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">{t('test.tagline')}</p>
+          <p className="ar-kicker">{t('test.kicker')}</p>
+          <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1.5">{t('test.tagline')}</p>
         </div>
-        <span className="text-[13px] font-medium text-slate-500 dark:text-zinc-400 tabular-nums shrink-0">{t('wiz.step', { n: index + 1, total: STEPS.length })}</span>
+        <span className="font-mono text-xs text-slate-500 dark:text-zinc-400 tabular-nums shrink-0">{t('wiz.step', { n: index + 1, total: STEPS.length })}</span>
       </div>
 
-      <ol className="flex gap-1.5 mt-4 lg:hidden" aria-hidden>
+      {/* Phones and tablets: the same seven stops as a segmented line */}
+      <ol className="flex gap-1 mt-4 lg:hidden" aria-hidden>
         {STEPS.map((s, i) => (
-          <li key={s.id} className={`flex-1 h-1.5 rounded-full transition-colors duration-500 ${i <= index ? 'bg-blue-600 dark:bg-blue-500' : 'bg-slate-200 dark:bg-zinc-800'}`} />
+          <li key={s.id} className={`flex-1 h-1 transition-colors duration-300 ${i < index ? 'bg-[var(--ink-strong)]' : i === index ? 'bg-[var(--signal)]' : 'bg-slate-200 dark:bg-zinc-800'}`} />
         ))}
       </ol>
 
       <div className="mt-5 lg:mt-6 grid grid-cols-1 lg:grid-cols-[220px_1fr] gap-6 lg:gap-8 items-start">
-        {/* Desktop stepper: finished steps can be reopened */}
+        {/* Desktop: the test as a route with stops; finished stops can be reopened */}
         <nav className="hidden lg:block sticky top-24" aria-label={t('test.kicker')}>
-          <ol className="relative space-y-1">
-            <span className="absolute left-[15px] top-4 bottom-4 w-px bg-[var(--line)]" aria-hidden />
+          <ol className="relative">
+            <span className="absolute left-[9px] top-5 bottom-5 border-l border-dashed border-[var(--line-strong)]" aria-hidden />
             {STEPS.map((s, i) => {
               const done = i < index;
               const current = i === index;
@@ -282,16 +281,16 @@ export const AdmissionTest: React.FC<AdmissionTestProps> = ({
                     disabled={i > index}
                     onClick={() => setIndex(i)}
                     aria-current={current ? 'step' : undefined}
-                    className={`relative w-full flex items-center gap-3 rounded-lg px-0 py-1.5 text-left text-sm transition-colors ${
+                    className={`relative w-full flex items-center gap-3 rounded-lg min-h-10 text-left text-sm transition-colors ${
                       current ? 'text-slate-950 dark:text-white font-semibold' : done ? 'text-slate-600 hover:text-slate-950 dark:text-zinc-300 dark:hover:text-white' : 'text-slate-400 dark:text-zinc-500 cursor-default'
                     }`}
                   >
-                    <span
-                      className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold shrink-0 ring-4 ring-[var(--bg)] transition-colors ${
-                        done ? 'bg-emerald-500 text-white' : current ? 'bg-blue-600 text-white' : 'bg-[var(--surface-raised)] border border-[var(--line-strong)] text-slate-400 dark:text-zinc-500'
-                      }`}
-                    >
-                      {done ? <Check className="w-4 h-4" /> : i + 1}
+                    <span className="relative z-10 w-5 h-5 flex items-center justify-center shrink-0 bg-[var(--bg)]">
+                      {done ? (
+                        <Check className="w-4 h-4 text-[var(--tier-safety)]" />
+                      ) : (
+                        <span aria-hidden className={`rotate-45 transition-colors ${current ? 'w-2.5 h-2.5 bg-[var(--signal)]' : 'w-2 h-2 border border-[var(--line-strong)] bg-[var(--bg)]'}`} />
+                      )}
                     </span>
                     <span className="truncate">{t(`test.step.${s.id}`)}</span>
                   </button>
@@ -302,13 +301,13 @@ export const AdmissionTest: React.FC<AdmissionTestProps> = ({
         </nav>
 
         <div className="min-w-0 space-y-4">
-          <section key={step.id} className="ar-card p-5 sm:p-7 space-y-6 animate-fadeInUp">
+          <section key={step.id} className="ar-card p-5 sm:p-7 space-y-6 animate-fadeIn">
             <div className="flex items-start gap-3.5">
-              <span className="ar-icon-tile !w-11 !h-11 !rounded-xl">
+              <span className="ar-icon-tile !w-10 !h-10">
                 <Icon className="w-5 h-5" />
               </span>
-              <div className="min-w-0 pt-0.5">
-                <h1 className="text-xl sm:text-2xl font-bold text-slate-950 dark:text-white leading-tight">{t(`test.step.${step.id}`)}</h1>
+              <div className="min-w-0">
+                <h1 className="text-xl sm:text-[1.625rem] font-bold text-slate-950 dark:text-white leading-tight">{t(`test.step.${step.id}`)}</h1>
                 <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1 leading-relaxed">{t(`test.step.${step.id}.hint`)}</p>
               </div>
             </div>
@@ -343,7 +342,7 @@ export const AdmissionTest: React.FC<AdmissionTestProps> = ({
             )}
           </section>
 
-          <div className="ar-sticky-actions sticky bottom-0 z-20 -mx-4 px-4 py-3 border-t border-[var(--line)] bg-[var(--bg)]/90 backdrop-blur-md sm:mx-0 sm:px-0 sm:border-0 sm:bg-transparent sm:backdrop-blur-none sm:static flex items-center justify-between gap-3">
+          <div className="ar-sticky-actions sticky bottom-0 z-20 -mx-4 px-4 py-3 border-t border-[var(--line)] bg-[var(--bg)] sm:mx-0 sm:px-0 sm:border-0 sm:bg-transparent sm:static flex items-center justify-between gap-3">
             <button type="button" onClick={index === 0 ? onExit : () => setIndex((i) => i - 1)} className="ar-btn ar-btn-secondary">
               <ArrowLeft className="w-4 h-4" /> <span className="hidden min-[400px]:inline">{t(index === 0 ? 'test.exit' : 'common.back')}</span>
             </button>
@@ -411,9 +410,9 @@ const UniversityPicker: React.FC<{ draft: ApplicantProfile; set: (patch: Patch) 
                 key={id}
                 type="button"
                 onClick={() => toggle(id)}
-                className="inline-flex items-center gap-1.5 h-8 pl-1 pr-2 rounded-full bg-blue-50 text-blue-800 border border-blue-200 hover:bg-blue-100 dark:bg-blue-500/12 dark:text-blue-100 dark:border-blue-500/30 dark:hover:bg-blue-500/20 text-xs font-semibold transition-colors animate-fadeIn"
+                className="inline-flex items-center gap-1.5 min-h-9 pl-1 pr-2 rounded-lg bg-[var(--surface-soft)] text-[var(--ink-strong)] border border-[var(--line-strong)] hover:border-[var(--muted)] text-xs font-semibold transition-colors animate-fadeIn"
               >
-                <UniversityCrest uni={u} size={24} rounded="rounded-full" /> {u.shortName} <X className="w-3.5 h-3.5 opacity-60" />
+                <UniversityCrest uni={u} size={24} rounded="rounded-md" /> {u.shortName} <X className="w-3.5 h-3.5 opacity-60" />
               </button>
             ) : null;
           })}
@@ -430,7 +429,7 @@ const UniversityPicker: React.FC<{ draft: ApplicantProfile; set: (patch: Patch) 
               onClick={() => toggle(u.id)}
               className={`flex items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 ${
                 on
-                  ? 'border-blue-500 bg-blue-50/70 shadow-[inset_0_0_0_1px_var(--color-blue-500)] dark:border-blue-400 dark:bg-blue-500/10 dark:shadow-[inset_0_0_0_1px_var(--color-blue-400)]'
+                  ? 'border-[var(--brand)] shadow-[0_0_0_1px_var(--brand),0_14px_30px_-20px_rgb(36_89_236/0.55)]'
                   : 'border-[var(--line)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-subtle)]'
               }`}
             >
@@ -441,7 +440,7 @@ const UniversityPicker: React.FC<{ draft: ApplicantProfile; set: (patch: Patch) 
                   {u.flag} {u.city}, {u.country}
                 </span>
               </span>
-              <span className={`w-5 h-5 rounded-full border flex items-center justify-center shrink-0 transition-colors ${on ? 'bg-blue-600 border-blue-600 text-white' : 'border-slate-300 dark:border-zinc-600 text-transparent'}`}>
+              <span className={`w-5 h-5 rounded-[5px] border flex items-center justify-center shrink-0 transition-colors ${on ? 'bg-[var(--brand)] border-[var(--brand)] text-white' : 'border-[var(--line-strong)] text-transparent'}`}>
                 <Check className="w-3 h-3" />
               </span>
             </button>

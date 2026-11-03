@@ -507,8 +507,8 @@ export function App() {
 
   // Title page / guest flow: the visitor may take the same applicant test before registering.
   if (!currentUser) {
-    const guestHeader = (onReset: () => void) => (
-      <Header currentUser={null} sidebar={sidebar} onOpenAuth={openAuth} onLogout={handleLogout} onReset={onReset} onOpenNewsModal={() => setIsNewsModalOpen(true)} />
+    const guestHeader = (onReset: () => void, overHero = false) => (
+      <Header key={overHero ? 'title' : 'test'} currentUser={null} sidebar={sidebar} onOpenAuth={openAuth} onLogout={handleLogout} onReset={onReset} onOpenNewsModal={() => setIsNewsModalOpen(true)} overHero={overHero} />
     );
     const leaveTest = () => {
       setGuestTakingTest(false);
@@ -538,7 +538,7 @@ export function App() {
           </>
         ) : (
           <>
-            {guestHeader(() => window.scrollTo({ top: 0, behavior: 'smooth' }))}
+            {guestHeader(() => window.scrollTo({ top: 0, behavior: 'smooth' }), true)}
             <main className="flex-1">
               <LandingPage
                 onStartQuickTest={() => {

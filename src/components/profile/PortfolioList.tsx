@@ -98,7 +98,7 @@ export const PortfolioList: React.FC<{ block: ListBlock; items: PortfolioItem[];
       )}
 
       {form ? (
-        <div className="rounded-xl border border-blue-100 bg-blue-50/60 dark:border-blue-500/20 dark:bg-blue-500/10 p-4 space-y-4 animate-fadeIn">
+        <div className="rounded-xl ar-callout p-4 space-y-4 animate-fadeIn">
           {types.length > 1 && (
             <Field label={t('pf.list.type')}>
               <Chips options={types} value={type} onChange={(x: PortfolioItemType) => setForm({ ...form, type: x })} label={(x) => label(PORTFOLIO_ITEM_TYPES, x)} />

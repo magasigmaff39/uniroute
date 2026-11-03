@@ -329,7 +329,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'reg
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/40 backdrop-blur-[2px] animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-slate-950/50 animate-fadeIn"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -339,38 +339,32 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'reg
     >
       <div className="relative w-full max-w-[920px] max-h-[calc(100dvh-1.5rem)] sm:max-h-[92vh] grid grid-cols-1 md:grid-cols-12 rounded-2xl overflow-hidden bg-[var(--surface-raised)] border border-[var(--line)] shadow-[var(--shadow-overlay)] animate-popIn">
         {/* Brand panel */}
-        <aside className="hidden md:flex md:col-span-5 relative flex-col justify-between gap-10 bg-blue-950 text-white p-8 overflow-hidden">
-          <svg viewBox="0 0 400 300" className="absolute -right-20 -bottom-10 w-[440px] max-w-none h-auto pointer-events-none opacity-[0.08]" aria-hidden>
-            <path d="M0 290 C 110 290, 140 160, 230 150 S 350 100, 400 20" fill="none" stroke="#fff" strokeWidth="44" strokeLinecap="round" />
-          </svg>
+        <aside className="dark hidden md:flex md:col-span-5 relative flex-col justify-between gap-10 bg-[var(--bg)] text-[var(--ink)] p-8 overflow-hidden">
+          <div className="absolute inset-0 ar-reticle opacity-70 pointer-events-none" aria-hidden />
 
           <div className="relative flex items-center gap-3">
-            <span className="h-11 px-2 rounded-xl bg-[#fff] flex items-center">
-              <BrandMark className="h-6" />
-            </span>
+            <BrandMark className="h-8" />
             <div>
-              <p className="font-display text-lg font-bold tracking-[-0.02em] leading-none">UniRoute</p>
-              <p className="text-xs text-blue-100/70 mt-1">{t('header.tagline')}</p>
+              <p className="font-display text-lg font-bold tracking-[-0.02em] leading-none text-[var(--ink-strong)]">UniRoute</p>
+              <p className="text-xs text-[var(--muted)] mt-1">{t('header.tagline')}</p>
             </div>
           </div>
 
           <div className="relative space-y-5">
-            <h2 className="text-2xl font-bold leading-tight tracking-[-0.02em]">{t('auth.hero.title')}</h2>
-            <p className="text-sm text-blue-100/80 leading-relaxed">{t('auth.hero.text')}</p>
-            <ul className="space-y-3">
+            <h2 className="text-[1.625rem] font-bold leading-[1.12] tracking-[-0.026em] text-[var(--ink-strong)] [text-wrap:balance]">{t('auth.hero.title')}</h2>
+            <p className="text-sm text-[var(--muted)] leading-relaxed">{t('auth.hero.text')}</p>
+            <ul className="space-y-2.5 border-t border-[var(--line)] pt-4">
               {[t('auth.hero.b1'), t('auth.hero.b2'), t('auth.hero.b3')].map((b) => (
-                <li key={b} className="flex items-start gap-3 text-sm text-blue-50">
-                  <span className="mt-0.5 w-5 h-5 rounded-full bg-white/12 flex items-center justify-center shrink-0">
-                    <Check className="w-3 h-3" />
-                  </span>
+                <li key={b} className="flex items-start gap-2.5 text-sm text-[var(--ink)]">
+                  <Check className="w-4 h-4 mt-0.5 shrink-0 text-[var(--tier-safety)]" />
                   {b}
                 </li>
               ))}
             </ul>
           </div>
 
-          <p className="relative text-xs text-blue-100/60 flex items-center gap-2">
-            <ShieldCheck className="w-3.5 h-3.5" /> {t('auth.terms')}
+          <p className="relative text-xs text-[var(--muted)] flex items-center gap-2">
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0" /> {t('auth.terms')}
           </p>
         </aside>
 
@@ -391,15 +385,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'reg
 
           {/* Segmented switch */}
           <div className="px-5 sm:px-8">
-            <div className="grid grid-cols-2 gap-0.5 p-1 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-[var(--line)]" role="tablist">
+            <div className="grid grid-cols-2 gap-0.5 p-1 rounded-xl border border-[var(--line-strong)]" role="tablist">
               {(['register', 'login'] as const).map((m) => (
                 <button
                   key={m}
                   type="button"
                   role="tab"
                   onClick={() => switchMode(m)}
-                  className={`h-9 rounded-lg text-[13px] font-semibold transition-[background-color,color,box-shadow] duration-150 ${
-                    mode === m ? 'bg-white text-slate-950 shadow-sm dark:bg-zinc-800 dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                  className={`min-h-9 rounded-lg text-[13px] font-semibold transition-colors duration-150 ${
+                    mode === m ? 'bg-[var(--ink-strong)] text-[var(--bg)]' : 'text-[var(--muted)] hover:text-[var(--ink-strong)]'
                   }`}
                   aria-selected={mode === m}
                 >
@@ -436,7 +430,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'reg
                     <li
                       key={label}
                       className={`flex items-center gap-2 rounded-lg px-3 h-9 text-[13px] font-medium border ${
-                        active || done ? 'border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-100' : 'border-[var(--line)] text-slate-400 dark:text-zinc-500'
+                        active || done ? 'border-[var(--ink-strong)] text-[var(--ink-strong)]' :'border-[var(--line)] text-slate-400 dark:text-zinc-500'
                       }`}
                     >
                       <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-semibold ${done ? 'bg-blue-600 text-white' : active ? 'bg-blue-600 text-white' : 'bg-slate-100 dark:bg-zinc-800'}`}>

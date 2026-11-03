@@ -36,7 +36,7 @@ export const GoalPicker: React.FC<GoalPickerProps> = ({ value, onChange, role = 
               onClick={() => onChange(id)}
               className={`relative text-left rounded-xl border p-3.5 transition-[border-color,background-color,box-shadow] duration-150 ${
                 on
-                  ? 'border-blue-500 bg-blue-50/70 shadow-[inset_0_0_0_1px_var(--color-blue-500)] dark:border-blue-400 dark:bg-blue-500/10 dark:shadow-[inset_0_0_0_1px_var(--color-blue-400)]'
+                  ? 'border-[var(--brand)] shadow-[0_0_0_1px_var(--brand),0_14px_30px_-20px_rgb(36_89_236/0.55)] bg-[var(--surface-raised)]'
                   : 'border-[var(--line)] bg-[var(--surface-raised)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-subtle)]'
               }`}
             >
@@ -50,7 +50,7 @@ export const GoalPicker: React.FC<GoalPickerProps> = ({ value, onChange, role = 
                 </span>
               </span>
               {on && (
-                <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-blue-600 text-white flex items-center justify-center">
+                <span className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-[var(--brand)] text-white flex items-center justify-center">
                   <Check className="w-3 h-3" />
                 </span>
               )}

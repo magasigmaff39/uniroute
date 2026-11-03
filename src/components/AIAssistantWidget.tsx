@@ -295,13 +295,13 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({ profile, i
 
   const tierClass = (tier: string) =>
     tier === 'Dream'
-      ? 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:border-violet-500/25'
+      ? 'bg-signal-50 text-signal-700 border-signal-200 dark:bg-signal-500/10 dark:text-signal-300 dark:border-signal-500/25'
       : tier === 'Target'
         ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/25'
         : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/25';
 
   // Small uppercase label used above blocks of the analysis / essay review.
-  const microLabel = 'text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400';
+  const microLabel = 'ar-micro text-slate-500 dark:text-zinc-400';
   const panel = 'p-3.5 rounded-xl bg-[var(--surface-raised)] border border-[var(--line)]';
 
   return (
@@ -310,7 +310,7 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({ profile, i
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className={`ar-fab fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full flex items-center justify-center bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-lg shadow-blue-600/25 hover:shadow-xl hover:shadow-blue-600/30 dark:bg-blue-500 dark:hover:bg-blue-600 transition-[background-color,box-shadow,opacity] duration-200 animate-fadeInUp ${isOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+        className={`ar-fab fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full flex items-center justify-center bg-[var(--brand)] hover:bg-[var(--brand-hover)] active:bg-[var(--brand-press)] text-white shadow-[var(--shadow-overlay)] hover:shadow-xl hover:shadow-blue-600/30 dark:bg-blue-500 dark:hover:bg-blue-600 transition-[background-color,box-shadow,opacity] duration-200 animate-fadeInUp ${isOpen ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
         aria-label={t('ai.title')}
         title={t('ai.title')}
         aria-expanded={isOpen}
@@ -349,7 +349,7 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({ profile, i
 
         {/* Tabs */}
         <div className="shrink-0 px-3 py-2 border-b border-[var(--line)]">
-          <div role="tablist" className="flex p-1 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-[var(--line)] overflow-x-auto hide-scrollbar">
+          <div role="tablist" className="flex gap-0.5 p-1 rounded-xl border border-[var(--line-strong)] overflow-x-auto hide-scrollbar">
             {(['chat', 'analyze', 'essay'] as Tab[]).map((k) => (
               <button
                 key={k}
@@ -358,7 +358,7 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({ profile, i
                 aria-selected={tab === k}
                 onClick={() => setTab(k)}
                 className={`flex-1 shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${
-                  tab === k ? 'bg-white text-slate-900 shadow-sm dark:bg-zinc-800 dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                  tab === k ? 'bg-[var(--ink-strong)] text-[var(--bg)]' : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
                 }`}
               >
                 {t(`ai.tab.${k}`)}
@@ -605,7 +605,7 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({ profile, i
 
                 {analysis.redFlags?.length > 0 && (
                   <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 dark:bg-amber-500/10 dark:border-amber-500/25">
-                    <div className="text-[11px] uppercase tracking-[0.06em] font-semibold text-amber-800 dark:text-amber-300 mb-1.5 flex items-center gap-1.5">
+                    <div className="ar-micro text-amber-800 dark:text-amber-300 mb-1.5 flex items-center gap-1.5">
                       <AlertTriangle className="w-3.5 h-3.5" /> {t('ai.analyze.redFlags')}
                     </div>
                     <ul className="list-disc pl-4 text-amber-900 dark:text-amber-100 space-y-0.5">{analysis.redFlags.map((x, i) => <li key={i}>{x}</li>)}</ul>
@@ -689,12 +689,12 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({ profile, i
                   ['strengths', 'text-emerald-700 dark:text-emerald-400', essayResult.strengths],
                   ['weaknesses', 'text-rose-700 dark:text-rose-400', essayResult.weaknesses],
                   ['suggestions', 'text-blue-700 dark:text-blue-300', essayResult.suggestions],
-                  ['missedStories', 'text-violet-700 dark:text-violet-300', essayResult.missedStories || []],
+                  ['missedStories', 'text-signal-700 dark:text-signal-300', essayResult.missedStories || []],
                   ['redFlags', 'text-amber-700 dark:text-amber-400', essayResult.redFlags || []],
                 ].map(([key, cls, items]) =>
                   (items as string[])?.length ? (
                     <div key={key as string} className={panel}>
-                      <div className={`text-[11px] uppercase tracking-[0.06em] font-semibold mb-1.5 ${cls}`}>{t(`ai.essay.${key}`)}</div>
+                      <div className={`ar-micro mb-1.5 ${cls}`}>{t(`ai.essay.${key}`)}</div>
                       <ul className="list-disc pl-4 text-slate-700 dark:text-zinc-300 space-y-0.5 marker:text-slate-400">{(items as string[]).map((x, i) => <li key={i}>{x}</li>)}</ul>
                     </div>
                   ) : null,

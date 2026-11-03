@@ -153,7 +153,7 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({ profile, eff
   );
 
   const noUniversities = (
-    <EmptyState icon={<Target className="w-6 h-6" />} title={t('pc.noUnis.title')} text={t('pc.noUnis.text')} cta={t('uni.add.title')} onClick={onAddUniversity} />
+    <EmptyState icon={<Target className="w-5 h-5" />} title={t('pc.noUnis.title')} text={t('pc.noUnis.text')} cta={t('uni.add.title')} onClick={onAddUniversity} />
   );
 
   return (
@@ -437,7 +437,7 @@ const CheckGroup: React.FC<{
   if (!checks.length) return null;
   return (
     <div>
-      <p className={`text-[11px] font-semibold uppercase tracking-[0.06em] mb-1.5 ${STATUS_STYLE[tone].color}`}>{title}</p>
+      <p className={`ar-micro mb-1.5 ${STATUS_STYLE[tone].color}`}>{title}</p>
       <ul className="space-y-1.5">
         {checks.map((c) => {
           const style = STATUS_STYLE[c.status];
@@ -473,7 +473,7 @@ const FeedbackList: React.FC<{ title: string; items: { main: string; sub?: strin
   const head = tone === 'emerald' ? 'text-emerald-800 dark:text-emerald-300' : tone === 'amber' ? 'text-amber-800 dark:text-amber-300' : 'text-slate-500 dark:text-zinc-400';
   return (
     <div className={`rounded-2xl border p-4 min-w-0 ${box}`}>
-      <p className={`text-[11px] font-semibold uppercase tracking-[0.06em] mb-2 inline-flex items-center gap-1.5 ${head}`}>
+      <p className={`ar-micro mb-2 inline-flex items-center gap-1.5 ${head}`}>
         {icon}
         {title}
       </p>

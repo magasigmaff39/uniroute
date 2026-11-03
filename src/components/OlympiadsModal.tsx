@@ -4,6 +4,7 @@ import type { ApplicantProfile, Olympiad, OlympiadAdvice, PortfolioItemInput, Us
 import { olympiadsApi, tasksApi, ApiError, type NewTask } from '../lib/api';
 import { nextRegistrationDeadline, daysLeft } from '../../shared/logic/dates.js';
 import { useI18n } from '../i18n/I18nContext';
+import { ListSkeleton } from './ui/Lazy';
 import { useToast } from '../context/ToastContext';
 import { Markdown } from './ui/Markdown';
 import { useProgressCaptions } from '../hooks/useProgressCaptions';
@@ -291,7 +292,7 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
             [t('olympiads.cost'), o.cost],
           ].map(([label, value]) => (
             <div key={label} className="min-w-0 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800/50">
-              <div className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">{label}</div>
+              <div className="ar-micro text-slate-500 dark:text-zinc-400">{label}</div>
               <div className="text-slate-800 dark:text-zinc-200 mt-0.5 break-words">{value}</div>
             </div>
           ))}
@@ -354,7 +355,7 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
 
   return (
     <div
-      className={isPage ? 'py-2 sm:py-4' : 'fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/40 backdrop-blur-[2px] animate-fadeIn'}
+      className={isPage ? 'py-2 sm:py-4' : 'fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/50 animate-fadeIn'}
       role={isPage ? undefined : 'dialog'}
       aria-modal={isPage ? undefined : true}
       aria-label={t('olympiads.title')}
@@ -380,7 +381,7 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
-            <div className="hidden md:flex items-center rounded-xl border border-[var(--line)] bg-slate-100 dark:bg-zinc-900 p-1">
+            <div className="hidden md:flex items-center gap-0.5 rounded-xl border border-[var(--line-strong)] p-1">
               {tabs.map((k) => (
                 <button
                   key={k}
@@ -388,7 +389,7 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
                   onClick={() => setTab(k)}
                   aria-pressed={tab === k}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
-                    tab === k ? 'bg-white text-slate-900 shadow-sm dark:bg-zinc-800 dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+                    tab === k ? 'bg-[var(--ink-strong)] text-[var(--bg)]' : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
                   }`}
                 >
                   {tabLabel(k)}
@@ -415,8 +416,8 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
             <>
               <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">{t('olympiads.favoritesHint')}</p>
               {favorites.length === 0 ? (
-                <div className="px-6 py-10 rounded-2xl border border-dashed border-[var(--line-strong)] flex flex-col items-center text-center gap-3">
-                  <span className="ar-icon-tile w-12 h-12 rounded-2xl">
+                <div className="ar-empty gap-3">
+                  <span className="ar-empty-mark">
                     <Star className="w-6 h-6" />
                   </span>
                   <p className="text-sm font-semibold text-slate-900 dark:text-white">{t('olympiads.favoritesEmpty')}</p>
@@ -469,11 +470,7 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
               <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> <span className="min-w-0">{error}</span>
             </div>
           )}
-          {loading && (
-            <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-zinc-400 justify-center py-6" aria-live="polite">
-              <Loader2 className="w-4 h-4 animate-spin" /> {t('common.loading')}
-            </div>
-          )}
+          {loading && <ListSkeleton rows={4} tile={false} />}
 
           {tab === 'forYou' && !loading && (
             <>
@@ -585,7 +582,7 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
 
           {tab === 'strategy' && !loading && (
             <>
-              <div className="p-4 sm:p-5 rounded-2xl border border-blue-100 bg-blue-50/60 dark:border-blue-500/20 dark:bg-blue-500/10 space-y-3">
+              <div className="p-4 sm:p-5 rounded-2xl ar-callout space-y-3">
                 <p className="text-sm text-slate-700 dark:text-zinc-300 leading-relaxed">{t('olympiads.strategyIntro')}</p>
                 <button type="button" onClick={runAdvice} disabled={advising} aria-busy={advising} className="ar-btn ar-btn-primary w-full whitespace-normal text-center">
                   {advising ? <><Loader2 className="w-4 h-4 animate-spin" /> {adviceCaption || t('ai.analyze.running')}</> : <><Target className="w-4 h-4" /> {t('olympiads.buildStrategy')}</>}

@@ -84,7 +84,7 @@ export const EmailDeliveryModal: React.FC<EmailDeliveryModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/40 backdrop-blur-[2px] animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/50 animate-fadeIn"
       role="dialog"
       aria-modal="true"
       aria-labelledby="email-delivery-title"
@@ -153,7 +153,7 @@ export const EmailDeliveryModal: React.FC<EmailDeliveryModalProps> = ({
 
           {/* Email Contents Preview Box */}
           <div className="p-4 rounded-xl bg-slate-50 dark:bg-zinc-900/60 border border-[var(--line)] text-sm space-y-1.5 text-slate-600 dark:text-zinc-400 leading-relaxed">
-            <span className="block text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400 mb-2">
+            <span className="block ar-micro text-slate-500 dark:text-zinc-400 mb-2">
               {t('Содержимое электронного письма:')}
             </span>
             <p>{t('• Полная сводка академического профиля и Индекс готовности (')} {readinessScore}%)</p>

@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Circle, Copy, Loader2, MessageSquareText, Send, ShieldCheck, ExternalLink } from 'lucide-react';
+import { CheckCircle2, Circle, Copy, Loader2, MessageSquareText, Send, ShieldCheck, ExternalLink } from 'lucide-react';
 import { shareApi, type SharedSnapshot } from '../../lib/api';
 import { useI18n } from '../../i18n/I18nContext';
+import { LoadingBlock } from '../ui/Lazy';
+import { ErrorState } from '../cabinet/ui';
 import { useToast } from '../../context/ToastContext';
 import { BrandLogo } from '../ui/Brand';
 import { Meter } from '../cabinet/ui';
@@ -52,9 +54,9 @@ export const SharedView: React.FC<{ token: string }> = ({ token }) => {
       <header className="border-b border-[var(--line)] bg-[var(--surface)]">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
           <BrandLogo size="sm" />
-          <div className="inline-flex items-center rounded-lg bg-slate-100 dark:bg-zinc-800/80 p-0.5" role="group" aria-label={t('header.language')}>
+          <div className="inline-flex items-center gap-0.5 rounded-lg border border-[var(--line-strong)] p-0.5" role="group" aria-label={t('header.language')}>
             {languages.map((l) => (
-              <button key={l.code} type="button" onClick={() => setLang(l.code)} aria-pressed={lang === l.code} className={`h-7 min-w-9 px-2 rounded-md text-xs font-semibold ${lang === l.code ? 'bg-white text-slate-900 shadow-xs dark:bg-zinc-700 dark:text-white' : 'text-slate-500 dark:text-zinc-400'}`}>
+              <button key={l.code} type="button" onClick={() => setLang(l.code)} aria-pressed={lang === l.code} className={`h-7 min-w-8 px-1.5 rounded-[5px] font-mono text-[11px] font-medium uppercase ${lang === l.code ? 'bg-[var(--ink-strong)] text-[var(--bg)]' : 'text-[var(--muted)]'}`}>
                 {l.label}
               </button>
             ))}
@@ -63,16 +65,8 @@ export const SharedView: React.FC<{ token: string }> = ({ token }) => {
       </header>
 
       <main className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
-        {!data && !error && (
-          <p className="flex items-center gap-2 text-sm text-slate-500">
-            <Loader2 className="w-4 h-4 animate-spin" /> {t('common.loading')}
-          </p>
-        )}
-        {error && (
-          <div className="ar-notice ar-notice-error" role="alert">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /> <span>{error}</span>
-          </div>
-        )}
+        {!data && !error && <LoadingBlock />}
+        {error && <ErrorState title={error} />}
         {data && (
           <>
             <div>

@@ -39,16 +39,16 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
           return (
             <div
               key={toast.id}
-              className={`pointer-events-auto flex items-start gap-3 rounded-2xl border px-4 py-3 shadow-lg backdrop-blur-md animate-fadeInUp
+              className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-[var(--shadow-overlay)] animate-fadeInUp
                 ${toast.kind === 'success'
-                  ? 'bg-emerald-50/95 border-emerald-200 text-emerald-900 dark:bg-emerald-950/90 dark:border-emerald-800 dark:text-emerald-100'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900 dark:bg-emerald-950 dark:border-emerald-800 dark:text-emerald-100'
                   : toast.kind === 'error'
-                    ? 'bg-rose-50/95 border-rose-200 text-rose-900 dark:bg-rose-950/90 dark:border-rose-800 dark:text-rose-100'
-                    : 'bg-white/95 border-slate-200 text-slate-800 dark:bg-zinc-900/95 dark:border-zinc-700 dark:text-zinc-100'}`}
+                    ? 'bg-rose-50 border-rose-200 text-rose-900 dark:bg-rose-950 dark:border-rose-800 dark:text-rose-100'
+                    : 'bg-[var(--surface-raised)] border-[var(--line-strong)] text-[var(--ink)]'}`}
             >
               <Icon className="w-4 h-4 shrink-0 mt-0.5" />
               <p className="text-sm font-medium leading-snug flex-1">{toast.message}</p>
-              <button type="button" onClick={() => dismiss(toast.id)} className="opacity-60 hover:opacity-100">
+              <button type="button" onClick={() => dismiss(toast.id)} aria-label="×" className="-m-1 p-1 opacity-60 hover:opacity-100">
                 <X className="w-4 h-4" />
               </button>
             </div>

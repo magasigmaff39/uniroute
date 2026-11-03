@@ -46,6 +46,8 @@ export const Step6Roadmap: React.FC<Step6RoadmapProps> = ({
   const totalCount = allSubtasks.length;
   const progressPercent = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
 
+  const currentStepId = roadmap.find(s => !s.subtasks.every(t => t.isCompleted))?.id;
+
   const filteredSteps = roadmap.filter(s => {
     if (selectedCategory === 'all') return true;
     return s.category === selectedCategory;
@@ -113,13 +115,13 @@ export const Step6Roadmap: React.FC<Step6RoadmapProps> = ({
         const primaryTarget = primaryId ? UNIVERSITY_DATABASE.find((u) => u.id === primaryId) : null;
         if (!primaryTarget) return null;
         return (
-          <div className="p-4 rounded-2xl border border-blue-100 bg-blue-50/60 dark:border-blue-500/20 dark:bg-blue-500/10 flex flex-wrap items-center justify-between gap-3 animate-fadeIn">
+          <div className="p-4 rounded-2xl ar-callout flex flex-wrap items-center justify-between gap-3 animate-fadeIn">
             <div className="flex items-center gap-3 min-w-0">
-              <span className="ar-icon-tile bg-white border border-blue-100 dark:border-blue-500/20">
+              <span className="ar-icon-tile">
                 <Target className="w-[18px] h-[18px]" />
               </span>
               <div className="min-w-0">
-                <p className="text-xs font-semibold text-blue-700 dark:text-blue-300">
+                <p className="ar-micro text-[var(--signal-ink)]">
                   {t('roadmap.targetGoalNotice')}
                 </p>
                 <h4 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
@@ -127,7 +129,7 @@ export const Step6Roadmap: React.FC<Step6RoadmapProps> = ({
                 </h4>
               </div>
             </div>
-            <span className="ar-badge bg-white text-blue-700 border border-blue-100 dark:text-blue-200 dark:border-blue-500/20 shrink-0">
+            <span className="ar-badge shrink-0">
               {primaryTarget.category === 'school' ? t('category.school') : primaryTarget.category === 'college' ? t('category.college') : t('category.university')}
             </span>
           </div>
@@ -174,22 +176,26 @@ export const Step6Roadmap: React.FC<Step6RoadmapProps> = ({
         ))}
       </div>
 
-      {/* Timeline Steps */}
-      <div className="space-y-4">
+      {/* The route: every stage is a stop on one line; the first unfinished one carries the route's colour */}
+      <ol className="relative space-y-4">
+        <span aria-hidden className="absolute left-[9px] top-7 bottom-7 border-l border-dashed border-[var(--line-strong)]" />
         {filteredSteps.map((step, index) => {
           const stepCompleted = step.subtasks.every(t => t.isCompleted);
+          const isCurrent = step.id === currentStepId;
 
           return (
-            <div
-              key={step.id}
-              className={`ar-card p-5 sm:p-6 space-y-4 ${stepCompleted ? 'border-emerald-200 dark:border-emerald-500/25' : ''}`}
-            >
+            <li key={step.id} className="relative pl-8 sm:pl-9">
+              <span aria-hidden className="absolute left-0 top-[1.625rem] z-10 w-5 h-5 flex items-center justify-center bg-[var(--bg)]">
+                {stepCompleted ? (
+                  <Check className="w-4 h-4 text-[var(--tier-safety)]" />
+                ) : (
+                  <span className={`rotate-45 ${isCurrent ? 'w-2.5 h-2.5 bg-[var(--signal)]' : 'w-2 h-2 border border-[var(--line-strong)] bg-[var(--bg)]'}`} />
+                )}
+              </span>
+            <div className="ar-card p-5 sm:p-6 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3.5 border-b border-[var(--line)]">
                 <div className="flex items-start sm:items-center gap-3 min-w-0">
-                  <div className={`w-7 h-7 rounded-lg flex items-center justify-center font-semibold text-xs tabular-nums shrink-0
-                    ${stepCompleted ? 'bg-emerald-500 text-white' : 'bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-200'}`}>
-                    {stepCompleted ? <Check className="w-4 h-4" /> : index + 1}
-                  </div>
+                  <span className="font-mono text-xs tabular-nums text-slate-500 dark:text-zinc-400 shrink-0 pt-1 sm:pt-0">{String(index + 1).padStart(2, '0')}</span>
                   <div className="flex items-center gap-2 flex-wrap min-w-0">
                     <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                       {tx(step.title)}
@@ -209,7 +215,7 @@ export const Step6Roadmap: React.FC<Step6RoadmapProps> = ({
               </p>
 
               {step.guidanceTip && (
-                <div className="p-3.5 rounded-xl border border-blue-100 bg-blue-50/60 dark:border-blue-500/20 dark:bg-blue-500/10 text-sm text-slate-700 dark:text-zinc-300 flex items-start gap-2.5">
+                <div className="p-3.5 rounded-xl ar-callout text-sm text-slate-700 dark:text-zinc-300 flex items-start gap-2.5">
                   <Lightbulb className="w-4 h-4 text-blue-600 dark:text-blue-300 shrink-0 mt-0.5" />
                   <span className="leading-relaxed">{tx(step.guidanceTip)}</span>
                 </div>
@@ -217,7 +223,7 @@ export const Step6Roadmap: React.FC<Step6RoadmapProps> = ({
 
               {/* Actionable Subtasks */}
               <div className="pt-1 space-y-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400 block">
+                <span className="ar-micro text-slate-500 dark:text-zinc-400 block">
                   {t('Контрольные задачи:')}
                 </span>
                 <div className="space-y-1.5">
@@ -247,9 +253,10 @@ export const Step6Roadmap: React.FC<Step6RoadmapProps> = ({
               </div>
 
             </div>
+            </li>
           );
         })}
-      </div>
+      </ol>
 
       {/* Navigation */}
       {!embedded && (

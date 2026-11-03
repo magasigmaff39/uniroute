@@ -114,7 +114,7 @@ export const Step7NextAction: React.FC<Step7NextActionProps> = ({
       )}
 
       {/* Hero Focal Card */}
-      <div className="rounded-2xl border border-blue-100 bg-blue-50/60 dark:border-blue-500/20 dark:bg-blue-500/10 p-5 sm:p-7 space-y-5">
+      <div className="rounded-2xl ar-callout p-5 sm:p-7 space-y-5">
 
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <span className="ar-badge bg-white text-blue-700 border border-blue-100 dark:text-blue-200 dark:border-blue-500/20">
@@ -132,7 +132,7 @@ export const Step7NextAction: React.FC<Step7NextActionProps> = ({
         </h3>
 
         <div className="p-4 rounded-xl bg-white dark:bg-zinc-900 border border-blue-100 dark:border-blue-500/20 space-y-1.5">
-          <span className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-[0.06em] flex items-center gap-1.5">
+          <span className="ar-micro text-slate-500 dark:text-zinc-400 flex items-center gap-1.5">
             <Lightbulb className="w-3.5 h-3.5 text-blue-600 dark:text-blue-300" />
             <span>{t('Рекомендация по выполнению:')}</span>
           </span>
@@ -144,7 +144,7 @@ export const Step7NextAction: React.FC<Step7NextActionProps> = ({
         {/* Subtasks with interactive check */}
         {activeRoadmapStep && (
           <div className="space-y-2">
-            <span className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400 uppercase tracking-[0.06em] block">
+            <span className="ar-micro text-slate-500 dark:text-zinc-400 block">
               {t('Контрольные действия:')}
             </span>
             <div className="space-y-2">

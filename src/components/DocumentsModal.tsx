@@ -3,6 +3,7 @@ import { X, FolderOpen, Upload, Loader2, Trash2, Download, CheckCircle2, Circle,
 import type { ApplicantProfile, DocumentChecklistItem, DocumentKind, UploadedDocument } from '../types';
 import { documentsApi, ApiError } from '../lib/api';
 import { useI18n } from '../i18n/I18nContext';
+import { ListSkeleton } from './ui/Lazy';
 import { useToast } from '../context/ToastContext';
 import { goalOf } from '../../shared/logic/programs.js';
 
@@ -136,7 +137,7 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({ isOpen, onClose,
 
   return (
     <div
-      className={isPage ? 'py-2 sm:py-4' : 'fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/40 backdrop-blur-[2px] animate-fadeIn'}
+      className={isPage ? 'py-2 sm:py-4' : 'fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/50 animate-fadeIn'}
       role={isPage ? undefined : 'dialog'}
       aria-modal={isPage ? undefined : true}
       aria-label={isPage ? undefined : t('docs.title')}
@@ -211,7 +212,7 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({ isOpen, onClose,
                 setDragOver(false);
                 void uploadMany(e.dataTransfer.files);
               }}
-              className={`rounded-xl border-2 border-dashed p-4 transition-colors ${dragOver ? 'border-blue-500 bg-blue-50/60 dark:bg-blue-500/10' : 'border-[var(--line-strong)]'}`}
+              className={`rounded-xl border-2 border-dashed p-4 transition-colors ${dragOver ? 'border-[var(--signal)] bg-[var(--signal-soft)] dark:bg-blue-500/10' : 'border-[var(--line-strong)]'}`}
             >
               <div className="flex items-start gap-3 min-w-0">
                 <UploadCloud className="w-6 h-6 text-blue-600 dark:text-blue-300 shrink-0" />
@@ -250,14 +251,13 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({ isOpen, onClose,
           {error && (
             <div className="ar-notice ar-notice-error" role="alert">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-              <span className="min-w-0">{error}</span>
+              <span className="min-w-0 flex-1">{error}</span>
+              <button type="button" onClick={() => void load()} className="ar-link shrink-0 !text-current underline underline-offset-2">
+                {t('common.retry')}
+              </button>
             </div>
           )}
-          {loading && (
-            <div className="text-xs text-slate-500 dark:text-zinc-400 flex items-center gap-2">
-              <Loader2 className="w-4 h-4 animate-spin" /> {t('common.loading')}
-            </div>
-          )}
+          {loading && <ListSkeleton rows={3} tile={false} />}
 
           <div className="space-y-2">
             {items.map((item) => {

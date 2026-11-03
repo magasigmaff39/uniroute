@@ -196,8 +196,8 @@ export const EssayArchitectModal: React.FC<EssayArchitectModalProps> = ({ isOpen
   };
 
   const hint = (key: string) => (
-    <div className="flex items-start gap-2.5 p-3 sm:p-3.5 rounded-xl border border-violet-100 bg-violet-50/60 dark:border-violet-500/20 dark:bg-violet-500/10 text-xs sm:text-[13px] text-slate-700 dark:text-zinc-300 leading-relaxed">
-      <Lightbulb className="w-4 h-4 text-violet-600 dark:text-violet-300 shrink-0 mt-0.5" />
+    <div className="flex items-start gap-2.5 p-3 sm:p-3.5 rounded-xl border border-signal-100 bg-signal-50/60 dark:border-signal-500/20 dark:bg-signal-500/10 text-xs sm:text-[13px] text-slate-700 dark:text-zinc-300 leading-relaxed">
+      <Lightbulb className="w-4 h-4 text-signal-600 dark:text-signal-300 shrink-0 mt-0.5" />
       <span className="min-w-0">
         <strong className="font-semibold text-slate-900 dark:text-white">{t('essay.method')}:</strong> {t(key)}
       </span>
@@ -209,7 +209,7 @@ export const EssayArchitectModal: React.FC<EssayArchitectModalProps> = ({ isOpen
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 bg-slate-950/40 backdrop-blur-[2px] animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-6 bg-slate-950/50 animate-fadeIn"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) handleClose();
       }}
@@ -224,7 +224,7 @@ export const EssayArchitectModal: React.FC<EssayArchitectModalProps> = ({ isOpen
         {/* Header */}
         <div className="shrink-0 pl-4 pr-2.5 sm:pl-6 sm:pr-4 py-3.5 sm:py-4 border-b border-[var(--line)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="ar-icon-tile bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300">
+            <span className="ar-icon-tile bg-signal-50 text-signal-600 dark:bg-signal-500/15 dark:text-signal-300">
               <FileText className="w-[18px] h-[18px]" />
             </span>
             <div className="min-w-0">
@@ -512,11 +512,11 @@ const ISSUE_TONE: Record<string, string> = {
   no_result: 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/25',
   no_link: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/25',
   weak_university_link: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-500/10 dark:text-blue-300 dark:border-blue-500/25',
-  logic: 'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-500/10 dark:text-violet-300 dark:border-violet-500/25',
+  logic: 'bg-signal-50 text-signal-700 border-signal-200 dark:bg-signal-500/10 dark:text-signal-300 dark:border-signal-500/25',
   other: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-zinc-800 dark:text-zinc-300 dark:border-zinc-700',
 };
 
-const FB_LABEL = 'text-[11px] uppercase tracking-[0.06em] font-semibold mb-1.5';
+const FB_LABEL = 'ar-micro mb-1.5';
 
 const FeedbackView: React.FC<{ fb: EssayFeedback; t: (key: string, vars?: Record<string, string | number>) => string }> = ({ fb, t }) => (
   <div className="space-y-3 text-xs sm:text-[13px] leading-relaxed animate-fadeIn">

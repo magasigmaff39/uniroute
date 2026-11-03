@@ -1,9 +1,9 @@
 import React from 'react';
-import { Plus, Trash2, ArrowRight, GitCompare } from 'lucide-react';
+import { Plus, Trash2, ArrowRight, GitCompare, GraduationCap } from 'lucide-react';
 import type { ApplicantProfile, NavTarget, University } from '../../types';
 import { useI18n } from '../../i18n/I18nContext';
 import { UniversityCrest } from '../ui/UniversityCrest';
-import { SectionHeader, SectionTabs } from '../cabinet/ui';
+import { EmptyState, SectionHeader, SectionTabs } from '../cabinet/ui';
 
 export type UniTab = 'list' | 'pick' | 'compare';
 
@@ -42,7 +42,7 @@ export const UniversitiesSection: React.FC<UniversitiesSectionProps> = ({ profil
             const plan = profile.universityPlans?.[u.id];
             return (
               <div key={u.id} className="ar-card pl-3.5 pr-2 sm:pl-4 py-3 flex items-center gap-3">
-                <UniversityCrest uni={u} size={40} rounded="rounded-xl" />
+                <UniversityCrest uni={u} size={40} rounded="rounded-lg" />
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{u.name}</p>
                   <p className="text-xs text-slate-500 dark:text-zinc-400 truncate mt-0.5">
@@ -56,11 +56,7 @@ export const UniversitiesSection: React.FC<UniversitiesSectionProps> = ({ profil
               </div>
             );
           })}
-          {myUniversities.length === 0 && (
-            <div className="ar-card px-5 py-8 text-center">
-              <p className="text-sm text-slate-500 dark:text-zinc-400 leading-relaxed">{t('analysis.list.emptyText')}</p>
-            </div>
-          )}
+          {myUniversities.length === 0 && <EmptyState icon={<GraduationCap className="w-5 h-5" />} title={t('analysis.list.empty')} text={t('analysis.list.emptyText')} />}
           <div className="flex flex-wrap gap-2 pt-1">
             <button type="button" onClick={onAdd} className="ar-btn ar-btn-primary">
               <Plus className="w-4 h-4" /> {t('uni.add.title')}

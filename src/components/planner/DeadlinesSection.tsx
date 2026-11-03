@@ -170,7 +170,7 @@ export const DeadlinesSection: React.FC<DeadlinesSectionProps> = ({ profile, uni
       )}
 
       {nothingTracked && !formOpen ? (
-        <EmptyState icon={<CalendarClock className="w-6 h-6" />} title={t('dl.empty.title')} text={t('dl.empty.text')} cta={t('dl.empty.cta')} onClick={onAddUniversity} />
+        <EmptyState icon={<CalendarClock className="w-5 h-5" />} title={t('dl.empty.title')} text={t('dl.empty.text')} cta={t('dl.empty.cta')} onClick={onAddUniversity} />
       ) : (
         <>
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -225,7 +225,7 @@ export const DeadlinesSection: React.FC<DeadlinesSectionProps> = ({ profile, uni
           </div>
 
           {visible.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-zinc-400 text-center py-8">{t('dl.noMatches')}</p>
+            <p className="ar-empty !py-8 text-sm text-slate-500 dark:text-zinc-400">{t('dl.noMatches')}</p>
           ) : (
             <ul className="space-y-2.5">
               {visible.map((d) => {
@@ -245,7 +245,7 @@ export const DeadlinesSection: React.FC<DeadlinesSectionProps> = ({ profile, uni
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <StatusBadge status={d.status} t={t} />
-                          <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400">{t(`dl.kind.${d.kind}`)}</span>
+                          <span className="ar-micro text-slate-500 dark:text-zinc-400">{t(`dl.kind.${d.kind}`)}</span>
                           <span className={`inline-flex items-center rounded-full border px-2 py-px text-[11px] font-medium ${d.source === 'official' ? 'border-emerald-200 text-emerald-700 dark:border-emerald-500/30 dark:text-emerald-300' : 'border-[var(--line)] text-slate-500 dark:text-zinc-400'}`}>
                             {t(`dl.src.${d.source}`)}
                           </span>

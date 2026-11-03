@@ -124,7 +124,7 @@ export const NewsModal: React.FC<NewsModalProps> = ({ isOpen, onClose, profile, 
 
   return (
     <div
-      className={isPage ? 'py-2 sm:py-4' : 'fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/40 backdrop-blur-[2px] animate-fadeIn'}
+      className={isPage ? 'py-2 sm:py-4' : 'fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/50 animate-fadeIn'}
       onMouseDown={(e) => {
         if (!isPage && e.target === e.currentTarget) onClose();
       }}
@@ -208,7 +208,7 @@ export const NewsModal: React.FC<NewsModalProps> = ({ isOpen, onClose, profile, 
 
         {/* Personalised hint */}
         {(tab === 'forYou' || tab === 'live') && (
-          <div className="px-4 sm:px-6 py-2.5 bg-blue-50/60 border-b border-blue-100 dark:bg-blue-500/10 dark:border-blue-500/20 text-xs text-blue-800 dark:text-blue-200 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 shrink-0">
+          <div className="px-4 sm:px-6 py-2.5 bg-[var(--surface-subtle)] border-b border-[var(--line)] text-xs text-blue-800 dark:text-blue-200 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <Target className="w-4 h-4 shrink-0 text-blue-600 dark:text-blue-300" />
               <span className="min-w-0">{t('news.hint', { goal: t(`goal.${goal}`) })}</span>
@@ -253,11 +253,11 @@ export const NewsModal: React.FC<NewsModalProps> = ({ isOpen, onClose, profile, 
                 ))}
               </ul>
             ) : (
-              <div className="py-12 text-center text-sm text-slate-500 dark:text-zinc-400">{t('news.dates.empty')}</div>
+              <div className="ar-empty text-sm text-slate-500 dark:text-zinc-400">{t('news.dates.empty')}</div>
             )
           ) : displayedList.length === 0 ? (
-            <div className="py-16 flex flex-col items-center text-center gap-3">
-              <span className="ar-icon-tile w-12 h-12 rounded-2xl">
+            <div className="ar-empty gap-3">
+              <span className="ar-empty-mark">
                 <Newspaper className="w-6 h-6" />
               </span>
               <p className="text-sm text-slate-500 dark:text-zinc-400">{t(tab === 'saved' ? 'news.saved.empty' : tab === 'live' && liveState !== 'ok' ? 'news.live.error' : 'news.empty')}</p>

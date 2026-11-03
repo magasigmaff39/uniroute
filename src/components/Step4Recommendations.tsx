@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   ArrowLeft,
@@ -12,14 +12,20 @@ import {
   ChevronUp,
   ShieldCheck,
   Search,
+  SearchX,
   Wallet,
 } from 'lucide-react';
 import { OddsBadge } from './ui/OddsBadge';
 import { parseRuDeadlineIso } from '../../shared/logic/dates.js';
+import { estimateChance } from '../../shared/logic/chance.js';
 import { ApplicantProfile, FitTier, TargetRegion, University } from '../types';
 import { UniversityDetails } from './UniversityDetails';
 import { UniversityCrest } from './ui/UniversityCrest';
 import { useI18n } from '../i18n/I18nContext';
+import { ProfileRadar } from './radar/ProfileRadar';
+import { radarPool } from './radar/model';
+import { ChanceScale, TierBadge } from './radar/parts';
+import { EmptyState } from './cabinet/ui';
 
 interface Step4RecommendationsProps {
   universities: University[];
@@ -78,40 +84,53 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
       return 0; // the engine's own order (track → regions → fit → chance)
     });
 
-  const getTierBadge = (tier: FitTier) => {
-    if (tier === 'Dream') {
-      return (
-        <span className="ar-badge bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-200">
-          {t('uni.tier.Dream')}
-        </span>
-      );
-    }
-    if (tier === 'Target') {
-      return (
-        <span className="ar-badge ar-badge-blue">
-          {t('uni.tier.Target')}
-        </span>
-      );
-    }
-    return (
-      <span className="ar-badge ar-badge-green">
-        {t('uni.tier.Safety')}
-      </span>
-    );
-  };
-
   const shownUnis = filteredUnis.slice(0, visibleCount);
+
+  // The radar shows the whole category; what the filters leave out stays on the dial, faded.
+  const radarUnis = useMemo(() => radarPool(universities, activeCategoryFilter !== 'all' ? activeCategoryFilter : profile.targetTrack), [universities, activeCategoryFilter, profile.targetTrack]);
+  const kept = new Set(filteredUnis.map((u) => u.id));
+  const dimIds = new Set(radarUnis.filter((u) => !kept.has(u.id)).map((u) => u.id));
+  const clearFilters = () => {
+    setActiveCategoryFilter('all');
+    setActiveTierFilter('all');
+    setActiveRegionFilter('all');
+    setQuery('');
+    setGrantOnly(false);
+    setMajorOnly(false);
+    setMaxCost(0);
+    setVisibleCount(12);
+  };
 
   return (
     <div className="space-y-6 py-4">
 
+      <ProfileRadar
+        profile={profile}
+        universities={radarUnis}
+        labelIds={selectedForCompare}
+        dimIds={dimIds}
+        actions={(point) => {
+          const on = selectedForCompare.includes(point.id);
+          return (
+            <>
+              <button type="button" onClick={() => onToggleCompare(point.id)} aria-pressed={on} className={`ar-btn flex-1 min-w-[10rem] ${on ? 'ar-btn-secondary' : 'ar-btn-primary'}`}>
+                {on ? <Check /> : <Plus />} {t(on ? 'uni.selected' : 'uni.select')}
+              </button>
+              <a href={point.uni.officialPortalUrl} target="_blank" rel="noreferrer" className="ar-btn ar-btn-quiet">
+                {t('common.officialPortal')} <ExternalLink />
+              </a>
+            </>
+          );
+        }}
+      />
+
       {/* Stage Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[var(--line)]">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-1">
         <div className="min-w-0">
-          <div className="ar-kicker mb-1">
+          <div className="ar-kicker mb-2">
             {t('steps.4.kicker')}
           </div>
-          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+          <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white [text-wrap:balance]">
             {t('steps.4.title')}
           </h2>
           <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1 leading-relaxed">
@@ -120,9 +139,9 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
         </div>
 
         {/* Compare count pill */}
-        <div className="self-start sm:self-auto flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex items-center gap-1 min-h-8 px-3 rounded-xl bg-slate-100 dark:bg-zinc-800 text-xs font-medium text-slate-600 dark:text-zinc-300">
-            {t('steps.4.selected')} <strong className="font-semibold tabular-nums text-slate-900 dark:text-white">{selectedForCompare.length}</strong>
+        <div className="self-start sm:self-auto flex flex-wrap items-center gap-3 shrink-0">
+          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-zinc-300">
+            {t('steps.4.selected')} <strong className="font-mono font-medium tabular-nums text-slate-900 dark:text-white">{selectedForCompare.length}</strong>
           </div>
           {selectedForCompare.length >= 1 && (
             <button
@@ -240,24 +259,29 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
 
       </div>
 
+      {filteredUnis.length === 0 && (
+        <EmptyState icon={<SearchX className="w-5 h-5" />} title={t('radar.empty')} cta={t('radar.reset')} onClick={clearFilters} />
+      )}
+
       {/* University Cards Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5">
         {shownUnis.map((uni) => {
           const isCompared = selectedForCompare.includes(uni.id);
           const isExpanded = expandedId === uni.id;
+          const chance = estimateChance(profile, uni).probability;
 
           return (
             <div
               key={uni.id}
               className={`ar-card overflow-hidden flex flex-col justify-between min-w-0 ${isExpanded ? 'lg:col-span-2' : ''}
-                ${isCompared ? 'border-blue-500 ring-1 ring-blue-500 dark:border-blue-400 dark:ring-blue-400' : ''}`}
+                ${isCompared ? '!border-[var(--brand)] shadow-[0_0_0_1px_var(--brand),0_18px_40px_-24px_rgb(36_89_236/0.55)]' : ''}`}
             >
               <div className="p-5 sm:p-6 space-y-4">
 
                 {/* Header */}
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
-                    <UniversityCrest uni={uni} size={48} rounded="rounded-xl" />
+                    <UniversityCrest uni={uni} size={44} rounded="rounded-lg" />
                     <div className="min-w-0">
                       <h3 className="text-base font-semibold text-slate-900 dark:text-white leading-snug">
                         {uni.name}
@@ -268,17 +292,23 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex flex-col items-end shrink-0 gap-1.5">
-                    <div className="text-xs font-semibold tabular-nums text-slate-900 dark:text-white bg-slate-100 dark:bg-zinc-800 px-2.5 py-1 rounded-lg">
-                      {t('uni.match', { n: uni.matchScore })}
-                    </div>
-                    <OddsBadge score={uni.matchScore} />
-                  </div>
+                  <p className="shrink-0 font-display text-[26px] leading-none font-semibold tabular-nums text-slate-950 dark:text-white" title={t('uni.chance')}>
+                    <span className="text-slate-400 dark:text-zinc-500 text-base align-[3px] mr-0.5">~</span>
+                    {chance}
+                    <span className="text-sm align-[5px] ml-0.5">%</span>
+                  </p>
+                </div>
+
+                {/* The chance on the model's scale: the card's main reading */}
+                <div className="flex items-center gap-3">
+                  <TierBadge tier={uni.fitTier} className="shrink-0" />
+                  <ChanceScale value={chance} className="flex-1 min-w-0 pt-0.5" />
                 </div>
 
                 {/* Badges bar */}
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {getTierBadge(uni.fitTier)}
+                  <span className="ar-badge tabular-nums">{t('uni.match', { n: uni.matchScore })}</span>
+                  <OddsBadge score={uni.matchScore} />
                   {uni.category === 'school' && (
                     <span className="ar-badge">
                       {t('category.school')}
@@ -318,9 +348,9 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
                   )}
                 </div>
 
-                {/* Human-language "Why it fits" Box */}
-                <div className="p-4 rounded-xl bg-slate-50 dark:bg-zinc-800/40 border border-[var(--line)] space-y-1.5">
-                  <div className="text-xs font-semibold text-slate-500 dark:text-zinc-400">
+                {/* Human-language "Why it fits" */}
+                <div className="space-y-1">
+                  <div className="ar-micro text-slate-500 dark:text-zinc-400">
                     {t('Обоснование соответствия профилю:')}
                   </div>
                   <p className="text-sm leading-relaxed text-slate-700 dark:text-zinc-300">
@@ -328,33 +358,35 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
                   </p>
                 </div>
 
-                {/* Financial & Academic Requirements Row */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                  <div className="px-3 py-2.5 rounded-xl border border-[var(--line)] min-w-0 col-span-2 sm:col-span-1">
-                    <span className="text-xs text-slate-500 dark:text-zinc-400 flex items-center gap-1">
+                {/* Financial & Academic Requirements Row: a ruled table, not boxes in a box */}
+                <dl className="grid grid-cols-2 sm:grid-cols-3 border-y border-[var(--line)] divide-[var(--line)] sm:divide-x">
+                  <div className="py-3 min-w-0 col-span-2 sm:col-span-1 sm:pr-3 border-b sm:border-b-0 border-[var(--line)]">
+                    <dt className="text-xs text-slate-500 dark:text-zinc-400 flex items-center gap-1">
                       <Wallet className="w-3 h-3" /> {t('unis.costYear')}
-                    </span>
-                    <span className="font-semibold text-slate-900 dark:text-white block text-sm mt-0.5 tabular-nums">${(uni.tuitionUSDPerYear + uni.livingCostUSDPerYear).toLocaleString('en-US')}</span>
-                    <span className="text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
-                      {uni.tuitionUSDPerYear + uni.livingCostUSDPerYear === 0
-                        ? t('unis.costAid')
-                        : t('unis.costSplit', { tuition: `$${uni.tuitionUSDPerYear.toLocaleString('en-US')}`, living: `$${uni.livingCostUSDPerYear.toLocaleString('en-US')}` })}
-                    </span>
+                    </dt>
+                    <dd>
+                      <span className="font-semibold text-slate-900 dark:text-white block text-sm mt-0.5 tabular-nums">${(uni.tuitionUSDPerYear + uni.livingCostUSDPerYear).toLocaleString('en-US')}</span>
+                      <span className="text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
+                        {uni.tuitionUSDPerYear + uni.livingCostUSDPerYear === 0
+                          ? t('unis.costAid')
+                          : t('unis.costSplit', { tuition: `$${uni.tuitionUSDPerYear.toLocaleString('en-US')}`, living: `$${uni.livingCostUSDPerYear.toLocaleString('en-US')}` })}
+                      </span>
+                    </dd>
                   </div>
-                  <div className="px-3 py-2.5 rounded-xl border border-[var(--line)] min-w-0">
-                    <span className="text-xs text-slate-500 dark:text-zinc-400 block">{t('Финансирование')}</span>
-                    <span className="font-semibold text-slate-900 dark:text-white truncate block text-sm mt-0.5" title={tx(uni.scholarshipName)}>
+                  <div className="py-3 pr-3 sm:px-3 min-w-0">
+                    <dt className="text-xs text-slate-500 dark:text-zinc-400">{t('Финансирование')}</dt>
+                    <dd className="font-semibold text-slate-900 dark:text-white truncate text-sm mt-0.5" title={tx(uni.scholarshipName)}>
                       {tx(uni.scholarshipName)}
-                    </span>
+                    </dd>
                   </div>
 
-                  <div className="px-3 py-2.5 rounded-xl border border-[var(--line)] min-w-0">
-                    <span className="text-xs text-slate-500 dark:text-zinc-400 block">{t('Пороговые баллы')}</span>
-                    <span className="font-semibold text-slate-900 dark:text-white block text-sm mt-0.5">
+                  <div className="py-3 pl-3 min-w-0 border-l sm:border-l-0 border-[var(--line)]">
+                    <dt className="text-xs text-slate-500 dark:text-zinc-400">{t('Пороговые баллы')}</dt>
+                    <dd className="font-semibold text-slate-900 dark:text-white text-sm mt-0.5">
                       IELTS {uni.minIelts}+ {uni.minSat ? `• SAT ${uni.minSat}+` : uni.minUnt ? `• ЕНТ ${uni.minUnt}+` : ''}
-                    </span>
+                    </dd>
                   </div>
-                </div>
+                </dl>
 
                 {/* Deadlines notice */}
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-zinc-400">
@@ -362,7 +394,7 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
                     <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                     <span>{t('Срок подачи')}: <strong className="font-semibold text-slate-800 dark:text-zinc-200">{tx(uni.regularDeadline)}</strong></span>
                   </div>
-                  <span className="text-[11px] text-slate-400 dark:text-zinc-500">
+                  <span className="text-[11px] text-slate-500 dark:text-zinc-400">
                     {t('Приемная кампания 2026/2027')}
                   </span>
                 </div>
@@ -373,7 +405,7 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
               {isExpanded && <UniversityDetails uni={uni} profile={profile} />}
 
               {/* Bottom Action Footer */}
-              <div className="px-5 sm:px-6 py-3.5 bg-[var(--surface-subtle)] border-t border-[var(--line)] flex items-center justify-between gap-3 flex-wrap">
+              <div className="px-5 sm:px-6 py-3 border-t border-[var(--line)] flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-4">
                   <a
                     href={uni.officialPortalUrl}

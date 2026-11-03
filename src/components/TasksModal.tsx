@@ -127,7 +127,7 @@ export const TasksModal: React.FC<TasksModalProps> = ({ isOpen, onClose, isAuthe
     status === 'done' ? <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" /> : status === 'in_progress' ? <Clock className="w-5 h-5 text-blue-600 dark:text-blue-400" /> : <Circle className="w-5 h-5 text-slate-300 dark:text-zinc-600" />;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/40 backdrop-blur-[2px] animate-fadeIn" role="dialog" aria-modal="true" aria-labelledby="tasks-modal-title">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/50 animate-fadeIn" role="dialog" aria-modal="true" aria-labelledby="tasks-modal-title">
       <div className="w-full max-w-3xl max-h-[calc(100dvh-2rem)] sm:max-h-[calc(100dvh-3rem)] flex flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--surface-raised)] shadow-[var(--shadow-overlay)] animate-popIn">
         {/* Header */}
         <div className="px-4 sm:px-6 py-4 border-b border-[var(--line)] flex items-center justify-between gap-3 shrink-0">

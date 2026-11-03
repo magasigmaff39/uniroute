@@ -1,10 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Copy, Link2, Loader2, Trash2, UsersRound, ShieldCheck, Landmark, ListChecks, MessageSquareText, GraduationCap, ExternalLink, CalendarClock } from 'lucide-react';
+import { Copy, Link2, Trash2, UsersRound, ShieldCheck, Landmark, ListChecks, MessageSquareText, GraduationCap, ExternalLink, CalendarClock } from 'lucide-react';
 import type { ApplicantProfile, DeadlineItem, University } from '../../types';
 import type { Planner } from '../../hooks/usePlanner';
 import type { TasksStore } from '../../hooks/useTasks';
 import { shareApi, type ShareComment, type ShareInfo, type ShareScope } from '../../lib/api';
 import { useI18n } from '../../i18n/I18nContext';
+import { ListSkeleton } from '../ui/Lazy';
 import { useToast } from '../../context/ToastContext';
 import { SectionHeader, SectionTabs, Meter } from '../cabinet/ui';
 import { UniversityCrest } from '../ui/UniversityCrest';
@@ -178,11 +179,7 @@ export const FamilySection: React.FC<FamilySectionProps> = ({ profile, planner, 
 
           <section className="ar-card p-5 sm:p-6 space-y-3">
             <h3 className="text-base font-semibold text-slate-900 dark:text-white">{t('family.link.list')}</h3>
-            {loading && (
-              <p className="text-sm text-slate-500 flex items-center gap-2">
-                <Loader2 className="w-4 h-4 animate-spin" /> {t('common.loading')}
-              </p>
-            )}
+            {loading && <ListSkeleton rows={2} tile={false} />}
             {!loading && shares.length === 0 && <p className="text-sm text-slate-500 dark:text-zinc-400">{t('family.link.none')}</p>}
             <ul className="divide-y divide-[var(--line)]">
               {shares.map((s) => {

@@ -79,7 +79,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ id, open, docked, onClose, lab
         <div
           aria-hidden
           onClick={onClose}
-          className={`fixed inset-0 z-[55] bg-slate-950/40 backdrop-blur-[2px] transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
+          className={`fixed inset-0 z-[55] bg-slate-950/50 transition-opacity duration-300 ${open ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
         />
       )}
 
@@ -120,7 +120,7 @@ export const SidebarSection: React.FC<{ title?: string; aside?: React.ReactNode;
   <section className={title ? undefined : 'pt-4 border-t border-[var(--line)]'}>
     {title && (
       <div className="flex items-center justify-between gap-2 px-3 mb-1.5">
-        <h2 className="font-sans text-xs font-medium tracking-normal text-slate-400 dark:text-zinc-500">{title}</h2>
+        <h2 className="ar-micro text-[var(--muted)]">{title}</h2>
         {aside}
       </div>
     )}
@@ -145,13 +145,13 @@ export const SidebarItem: React.FC<SidebarItemProps> = ({ icon: Icon, label, onC
   const state = disabled
     ? 'text-slate-400 dark:text-zinc-600 cursor-not-allowed'
     : active
-      ? 'bg-blue-50 text-blue-700 font-semibold dark:bg-blue-500/15 dark:text-blue-200'
-      : 'font-medium text-slate-600 hover:text-slate-950 hover:bg-slate-100 active:bg-slate-200/70 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-zinc-800/70';
-  const icon = active ? 'text-blue-600 dark:text-blue-300' : 'text-slate-400 group-hover:text-slate-600 dark:text-zinc-500 dark:group-hover:text-zinc-300';
+      ? 'bg-[var(--surface-soft)] text-[var(--ink-strong)] font-semibold'
+      : 'font-medium text-[var(--ink)] hover:text-[var(--ink-strong)] hover:bg-[var(--surface-soft)]';
+  const icon = active ? 'text-[var(--ink-strong)]' : 'text-slate-400 group-hover:text-slate-600 dark:text-zinc-500 dark:group-hover:text-zinc-300';
 
   const content = (
     <>
-      {active && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-full bg-blue-600 dark:bg-blue-400" />}
+      {active && <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] bg-[var(--signal)]" />}
       <span className={`w-5 h-5 shrink-0 flex items-center justify-center text-xs font-semibold tabular-nums transition-colors ${icon}`}>
         {badge ?? <Icon className="w-[18px] h-[18px]" />}
       </span>

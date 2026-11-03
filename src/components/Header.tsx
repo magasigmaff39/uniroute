@@ -54,6 +54,8 @@ interface HeaderProps {
   testPassed?: boolean;
   /** The applicant's study goal: it orders the menu and picks the phone tab bar */
   goal?: StudyGoal;
+  /** Title page: the header starts over the night-chart first screen and joins the page's theme below it */
+  overHero?: boolean;
 }
 
 const SIDEBAR_ID = 'app-sidebar';
@@ -84,7 +86,7 @@ const SHORT_TAB = new Set<AppSection>(['universities', 'graduate', 'languages', 
 const LanguageSwitcher: React.FC = () => {
   const { t, lang, setLang, languages } = useI18n();
   return (
-    <div className="inline-flex items-center rounded-lg bg-slate-100 dark:bg-zinc-800/80 p-0.5" role="group" aria-label={t('header.language')}>
+    <div className="inline-flex items-center rounded-lg border border-[var(--line-strong)] p-0.5 gap-0.5" role="group" aria-label={t('header.language')}>
       {languages.map((l) => (
         <button
           key={l.code}
@@ -92,8 +94,8 @@ const LanguageSwitcher: React.FC = () => {
           onClick={() => setLang(l.code)}
           title={l.native}
           aria-pressed={lang === l.code}
-          className={`h-7 min-w-9 px-2 rounded-md text-xs font-semibold transition-colors ${
-            lang === l.code ? 'bg-white text-slate-900 shadow-xs dark:bg-zinc-700 dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+          className={`h-7 pointer-coarse:h-9 min-w-8 pointer-coarse:min-w-10 px-1.5 rounded-[5px] font-mono text-[11px] font-medium uppercase tracking-[0.04em] transition-colors ${
+            lang === l.code ? 'bg-[var(--ink-strong)] text-[var(--bg)]' : 'text-[var(--muted)] hover:text-[var(--ink-strong)]'
           }`}
         >
           {l.label}
@@ -125,21 +127,31 @@ const Avatar: React.FC<{ user: UserAccount; size?: 'sm' | 'md' }> = ({ user, siz
   return user.photoUrl ? (
     <img src={user.photoUrl} alt="" referrerPolicy="no-referrer" className={`${dim} shrink-0 rounded-full object-cover`} />
   ) : (
-    <span className={`${dim} shrink-0 rounded-full bg-blue-600 text-white flex items-center justify-center font-semibold`}>{(user.firstName || '?').slice(0, 1).toUpperCase()}</span>
+    <span className={`${dim} shrink-0 rounded-full bg-[var(--ink-strong)] text-[var(--bg)] flex items-center justify-center font-semibold`}>{(user.firstName || '?').slice(0, 1).toUpperCase()}</span>
   );
 };
 
 /** Title-page header: brand, anchor links on wide screens (a drawer on phones) and the two entry points. */
-const GuestHeader: React.FC<Pick<HeaderProps, 'onOpenAuth' | 'onReset' | 'onOpenNewsModal' | 'sidebar'>> = ({ onOpenAuth, onReset, onOpenNewsModal, sidebar }) => {
+const GuestHeader: React.FC<Pick<HeaderProps, 'onOpenAuth' | 'onReset' | 'onOpenNewsModal' | 'sidebar' | 'overHero'>> = ({ onOpenAuth, onReset, onOpenNewsModal, sidebar, overHero }) => {
   const { t } = useI18n();
   const [scrolled, setScrolled] = useState(false);
+  // While the first screen is under the header it stays a night-chart bar, whatever the page's theme.
+  const [onHero, setOnHero] = useState(Boolean(overHero));
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 8);
+    const onScroll = () => {
+      setScrolled(window.scrollY > 8);
+      const hero = overHero ? document.getElementById('top') : null;
+      setOnHero(Boolean(hero && hero.getBoundingClientRect().bottom > 64));
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
-  }, []);
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
+  }, [overHero]);
 
   const nav = [
     { href: '#features', icon: LayoutGrid, label: t('landing.nav.features') },
@@ -165,19 +177,19 @@ const GuestHeader: React.FC<Pick<HeaderProps, 'onOpenAuth' | 'onReset' | 'onOpen
     fn();
   };
 
-  const link = 'h-9 px-3 inline-flex items-center rounded-lg text-sm font-medium text-slate-600 hover:text-slate-950 hover:bg-slate-100 dark:text-zinc-300 dark:hover:text-white dark:hover:bg-zinc-800/70 transition-colors';
+  const link = 'h-9 px-3 inline-flex items-center rounded-lg text-sm font-medium text-[var(--ink)] opacity-80 hover:opacity-100 hover:bg-[var(--surface-soft)] transition-[background-color,opacity]';
 
   return (
     <>
       <header
-        className={`sticky top-0 z-40 transition-[background-color,border-color] duration-200 border-b ${
-          scrolled ? 'border-[var(--line)] bg-white/85 dark:bg-[#0a1019]/85 backdrop-blur-md' : 'border-transparent bg-transparent'
+        className={`sticky top-0 z-40 text-[var(--ink)] transition-[background-color,border-color] duration-200 border-b ${onHero ? 'dark' : ''} ${
+          scrolled ? 'border-[var(--line)] ar-topbar' : 'border-transparent bg-transparent'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="ar-wrap">
           <div className="flex items-center justify-between h-16 gap-3">
             <div className="flex items-center gap-1 min-w-0">
-              <MenuToggle open={sidebar.open} onClick={sidebar.toggle} controls={SIDEBAR_ID} label={sidebar.open ? t('nav.close') : t('nav.open')} className="lg:hidden -ml-2" />
+              <MenuToggle open={sidebar.open} onClick={sidebar.toggle} controls={SIDEBAR_ID} label={sidebar.open ? t('nav.close') : t('nav.open')} className="lg:hidden -ml-2 !text-[var(--ink)]" />
               <Logo onClick={onReset} />
             </div>
 
@@ -199,7 +211,7 @@ const GuestHeader: React.FC<Pick<HeaderProps, 'onOpenAuth' | 'onReset' | 'onOpen
                 <LanguageSwitcher />
               </div>
               <ThemeButton />
-              <button type="button" onClick={() => onOpenAuth('login')} className="ar-btn ar-btn-quiet hidden sm:inline-flex !text-slate-700 dark:!text-zinc-200">
+              <button type="button" onClick={() => onOpenAuth('login')} className="ar-btn ar-btn-quiet hidden sm:inline-flex !text-[var(--ink)]">
                 {t('landing.nav.login')}
               </button>
               <button type="button" onClick={() => onOpenAuth('register')} className="ar-btn ar-btn-primary !px-4">
@@ -250,12 +262,12 @@ const GuestHeader: React.FC<Pick<HeaderProps, 'onOpenAuth' | 'onReset' | 'onOpen
 const TabBar: React.FC<{ section?: AppSection; onNavigate?: (target: NavTarget) => void; onMenu: () => void; menuOpen: boolean; urgent?: number; goal?: StudyGoal }> = ({ section, onNavigate, onMenu, menuOpen, urgent, goal }) => {
   const { t } = useI18n();
   const tab = 'relative w-full flex flex-col items-center justify-center gap-1 h-16 text-[11px] font-medium transition-colors';
-  const tone = (on: boolean) => (on ? 'text-blue-600 dark:text-blue-300' : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white');
+  const tone = (on: boolean) => (on ? 'text-[var(--ink-strong)]' : 'text-[var(--muted)] hover:text-[var(--ink-strong)]');
   // Home, the goal's own hub, dates and tasks — the four places people return to most.
   const hub = goalConfig(goal).hub.section;
   const items: AppSection[] = ['home', hub === 'home' ? 'universities' : hub, 'deadlines', 'tasks'];
   return (
-    <nav aria-label={t('nav.menu')} className="ar-tabbar lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)] bg-white/92 dark:bg-[#0e1522]/92 backdrop-blur-md">
+    <nav aria-label={t('nav.menu')} className="ar-tabbar lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)]">
       <ul className="flex items-stretch max-w-lg mx-auto px-1">
         {items.map((id) => {
           const Icon = SECTION_ICONS[id];
@@ -263,7 +275,7 @@ const TabBar: React.FC<{ section?: AppSection; onNavigate?: (target: NavTarget) 
           return (
             <li key={id} className="flex-1 min-w-0">
               <button type="button" onClick={() => onNavigate?.({ section: id })} aria-current={active ? 'page' : undefined} className={`${tab} ${tone(active)}`}>
-                {active && <span aria-hidden className="absolute top-0 left-1/2 -translate-x-1/2 w-8 h-0.5 rounded-b-full bg-blue-600 dark:bg-blue-400" />}
+                {active && <span aria-hidden className="absolute -top-px left-1/2 -translate-x-1/2 w-8 h-0.5 bg-[var(--signal)]" />}
                 <span className="relative">
                   <Icon className="w-[22px] h-[22px]" />
                   {id === 'deadlines' && urgent ? (
@@ -304,7 +316,7 @@ export const Header: React.FC<HeaderProps> = (props) => {
   };
   const go = (id: AppSection) => run(() => onNavigate?.({ section: id }));
 
-  const count = (text: string) => <span className="text-xs font-medium tabular-nums text-slate-400 dark:text-zinc-500">{text}</span>;
+  const count = (text: string) => <span className="font-mono text-[11px] tabular-nums text-[var(--muted)]">{text}</span>;
   const alert = (n: number) => (
     <span className="min-w-5 h-5 px-1.5 rounded-full bg-rose-500 text-white text-[11px] font-semibold tabular-nums flex items-center justify-center" title={t('nav.urgentDeadlines', { n })}>
       {n}
@@ -319,7 +331,7 @@ export const Header: React.FC<HeaderProps> = (props) => {
   };
 
   const testCta = testPassed || !config.usesTest ? undefined : (
-    <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-3.5 dark:border-blue-500/20 dark:bg-blue-500/10">
+    <div className="ar-callout p-3.5">
       <p className="text-[13px] font-semibold text-slate-900 dark:text-white">{t('nav.test')}</p>
       <p className="text-xs text-slate-600 dark:text-zinc-400 mt-0.5 leading-snug">{t('landing.hero.quick')}</p>
       <button type="button" onClick={run(() => onNavigate?.({ section: 'profile', flow: 'test' }))} className="ar-btn ar-btn-primary ar-btn-sm w-full mt-3">
@@ -330,7 +342,7 @@ export const Header: React.FC<HeaderProps> = (props) => {
 
   return (
     <>
-      <header className="sticky top-0 z-40 h-16 border-b border-[var(--line)] bg-white/85 dark:bg-[#0e1522]/85 backdrop-blur-md">
+      <header className="ar-topbar sticky top-0 z-40 h-16 border-b border-[var(--line)]">
         <div className="flex items-center justify-between h-16 gap-3 px-3 sm:px-5">
           <div className="flex items-center gap-1.5 min-w-0">
             <MenuToggle open={sidebar.open} docked={sidebar.docked} onClick={sidebar.toggle} controls={SIDEBAR_ID} label={sidebar.open ? t('nav.close') : t('nav.open')} className="hidden lg:inline-flex" />

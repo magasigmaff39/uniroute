@@ -17,6 +17,8 @@
 
 > **Обновление 01–02.11.2026 (после хакатона).** Добавлены режимы по цели поступления (языковая школа и Foundation, школа, колледж, бакалавриат, магистратура, PhD, MBA, короткие программы) и разделы «Изучение языков», «Курсы и программы», «Магистратура и PhD», «Семья и менторы»; лента новостей стала персональной, найденные ошибки исправлены, первый экран загружает на 44 % меньше кода. Обновление выложено 02.11.2026 на https://university-route-741a.web.app. Подробности — в [§26](#26-обновление-после-хакатона). Разделы 1–25 описывают версию хакатона; утверждения, которые после обновления стали неверными, поправлены на месте.
 
+> **Редизайн 03.11.2026 (локально, на хостинг не выкладывался).** Сквозной визуальный редизайн «Ночная навигация»: холодная палитра от логотипа, новые токены, шрифты, анимации и состояния; радар шансов считает настоящим `estimateChance` на лендинге, в результате теста, на главной и в подборе. Бизнес-логика, API и авторизация не менялись. Правила — в [DESIGN.md](DESIGN.md).
+
 ---
 
 ## Содержание
@@ -263,7 +265,7 @@ UniRoute выстраивает цепочку, в которой каждый �
 | AI | Google Gemini API (основной), Groq API (резерв) |
 | Инфраструктура | Firebase Hosting, Cloud Functions for Firebase (2nd gen, `europe-west1`), Secret Manager |
 | Качество кода | TypeScript (`tsc -b`), oxlint |
-| Шрифты | Inter, Onest (Google Fonts) |
+| Шрифты | Geologica, Inter, IBM Plex Mono (Google Fonts) |
 
 ---
 
@@ -354,7 +356,7 @@ UniRoute выстраивает цепочку, в которой каждый �
 | Google News RSS | Новости по вузу и персональная лента по цели, регионам и целевым вузам | `server/services/news.service.js` |
 | YouTube channel RSS | Последние видео официальных каналов | `server/services/social.service.js` |
 | Gmail SMTP (nodemailer) | OTP-коды и отправка плана на e-mail | `server/services/mail.service.js` |
-| Google Fonts | Шрифты Inter и Onest | `index.html` |
+| Google Fonts | Шрифты Geologica, Inter и IBM Plex Mono | `index.html` |
 
 ### Внутренний REST API (`/api`)
 
@@ -606,7 +608,7 @@ npx firebase-tools hosting:clone university-route-741a:preview university-route-
 | firebase-functions | MIT | Cloud Functions |
 | concurrently | MIT | Параллельный запуск dev-процессов |
 | oxlint | MIT | Линтер |
-| Шрифты Inter, Onest | SIL OFL | Типографика |
+| Шрифты Geologica, Inter, IBM Plex Mono | SIL OFL | Типографика |
 | Google Gemini API, Groq API | Внешние API (предобученные модели) | LLM |
 
 **Ранее созданные материалы (до 16.09.2026 12:00):** не использовались. Код, данные, дизайн и документация созданы командой DoStar в период хакатона, 16–19.09.2026. Готовые UI-kit и шаблоны не применялись. Сторонние пакеты интерфейса — иконки lucide-react и анимация canvas-confetti.

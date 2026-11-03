@@ -13,6 +13,7 @@ import {
   Target
 } from 'lucide-react';
 import { ApplicantProfile, DiagnosticResult } from '../types';
+import { ReadinessChart } from './radar/parts';
 
 interface Step3DiagnosticProps {
   profile: ApplicantProfile;
@@ -25,13 +26,13 @@ interface Step3DiagnosticProps {
 
 /** One readiness pillar: label, value, a solid brand bar and a caption. */
 const Pillar: React.FC<{ icon: React.ReactNode; label: string; value: number; caption: React.ReactNode }> = ({ icon, label, value, caption }) => (
-  <div className="p-4 rounded-xl bg-slate-50 dark:bg-zinc-800/40 border border-[var(--line)] space-y-2.5 min-w-0">
+  <div className="p-4 sm:p-5 sm:border-l first:border-l-0 border-[var(--line)] space-y-2.5 min-w-0">
     <div className="flex items-center justify-between gap-2 text-xs">
       <span className="font-semibold text-slate-700 dark:text-zinc-200 flex items-center gap-1.5 min-w-0">
         <span className="text-slate-500 dark:text-zinc-400 shrink-0">{icon}</span>
         <span className="truncate">{label}</span>
       </span>
-      <span className="font-semibold tabular-nums text-slate-900 dark:text-white shrink-0">{value}%</span>
+      <span className="font-mono font-medium tabular-nums text-slate-900 dark:text-white shrink-0">{value}%</span>
     </div>
     <div className="ar-progress h-1.5">
       <span style={{ width: `${value}%` }} />
@@ -69,31 +70,33 @@ export const Step3Diagnostic: React.FC<Step3DiagnosticProps> = ({
         </div>
         )}
 
-        <div className="self-start sm:self-auto inline-flex items-center gap-1.5 max-w-full px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-100 text-xs font-semibold text-blue-800 dark:bg-blue-500/10 dark:border-blue-500/20 dark:text-blue-200">
-          <Target className="w-3.5 h-3.5 shrink-0" />
+        <div className="self-start sm:self-auto inline-flex items-center gap-2 max-w-full text-xs font-semibold text-slate-700 dark:text-zinc-200">
+          <Target className="w-3.5 h-3.5 shrink-0 text-[var(--signal-ink)]" />
           <span className="min-w-0">{t('Фокус стратегии')}: {tx(recommendedCategoryFocus)}</span>
         </div>
       </div>
 
-      {/* Main Readiness Gauge + 4 Breakdown Pillars */}
-      <div className="ar-card p-5 sm:p-6 space-y-6">
+      {/* The readiness shape beside the verdict, then the four axes in detail */}
+      <div className="ar-card">
 
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-5 pb-6 border-b border-[var(--line)]">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+          <div className="p-5 sm:p-6 lg:border-r border-b lg:border-b-0 border-[var(--line)]">
+            <ReadinessChart
+              axes={[
+                { label: t('quick.bar.academic'), value: readiness.academic },
+                { label: t('quick.bar.language'), value: readiness.language },
+                { label: t('quick.bar.portfolio'), value: readiness.portfolio },
+                { label: t('quick.bar.finance'), value: readiness.financialFeasibility },
+              ]}
+              overall={readiness.overall}
+              caption={t('radar.index')}
+            />
+          </div>
 
-          {/* Main Score Box */}
-          <div className="flex items-center gap-4 sm:gap-5 min-w-0">
-            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl border border-blue-100 bg-blue-50/60 dark:border-blue-500/20 dark:bg-blue-500/10 flex flex-col items-center justify-center shrink-0">
-              <span className="text-2xl sm:text-3xl font-bold tabular-nums text-blue-700 dark:text-blue-200 leading-none">
-                {readiness.overall}%
-              </span>
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-zinc-400 mt-1.5">
-                {t('Индекс')}
-              </span>
-            </div>
-
-            <div className="space-y-1.5 min-w-0">
+          <div className="p-5 sm:p-6 flex flex-col justify-center gap-5 min-w-0">
+            <div className="space-y-2 min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-base font-semibold text-slate-900 dark:text-white">
+                <span className="text-lg sm:text-xl font-semibold font-display text-slate-950 dark:text-white [text-wrap:balance]">
                   {t(readiness.overall >= 80 ? 'Высокая конкурентоспособность' : readiness.overall >= 65 ? 'Сбалансированный профиль' : 'Требуется академическое усиление')}
                 </span>
                 <span className={`ar-badge ${readiness.overall >= 80 ? 'ar-badge-green' : readiness.overall >= 65 ? 'ar-badge-blue' : 'ar-badge-amber'}`}>
@@ -104,27 +107,22 @@ export const Step3Diagnostic: React.FC<Step3DiagnosticProps> = ({
                 {t('Сводная оценка сопоставляет текущий GPA ({gpa}), языковые сертификаты, олимпиадные результаты и финансовые ограничения с требованиями целевых программ.', { gpa: profile.gpa })}
               </p>
             </div>
-          </div>
 
-          <div className="flex gap-3 w-full md:w-auto shrink-0">
-            <div className="flex-1 md:w-36 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800/40 border border-[var(--line)] text-center">
-              <span className="text-xs text-slate-500 dark:text-zinc-400 block">{t('Статус')}</span>
-              <span className="text-sm font-semibold text-slate-900 dark:text-white block mt-0.5">
-                {t(profile.grade === 'grade_11' ? '11 класс' : '10 класс')}
-              </span>
-            </div>
-            <div className="flex-1 md:w-36 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800/40 border border-[var(--line)] text-center">
-              <span className="text-xs text-slate-500 dark:text-zinc-400 block">{t('Набор')}</span>
-              <span className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white block mt-0.5">
-                {profile.targetYear}
-              </span>
-            </div>
+            <dl className="flex gap-8 border-t border-[var(--line)] pt-4">
+              <div>
+                <dt className="ar-micro text-slate-500 dark:text-zinc-400">{t('Статус')}</dt>
+                <dd className="text-sm font-semibold text-slate-900 dark:text-white mt-1">{t(profile.grade === 'grade_11' ? '11 класс' : '10 класс')}</dd>
+              </div>
+              <div>
+                <dt className="ar-micro text-slate-500 dark:text-zinc-400">{t('Набор')}</dt>
+                <dd className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white mt-1">{profile.targetYear}</dd>
+              </div>
+            </dl>
           </div>
-
         </div>
 
         {/* 4 Pillars Progress Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-[var(--line)] divide-y sm:divide-y-0 divide-[var(--line)]">
           <Pillar
             icon={<GraduationCap className="w-4 h-4" />}
             label={t('Академический')}
@@ -217,7 +215,7 @@ export const Step3Diagnostic: React.FC<Step3DiagnosticProps> = ({
       </div>
 
       {/* Strategic Advisor Note */}
-      <div className="p-5 sm:p-6 rounded-2xl border border-blue-100 bg-blue-50/60 dark:border-blue-500/20 dark:bg-blue-500/10 space-y-2">
+      <div className="p-5 sm:p-6 rounded-2xl ar-callout space-y-2">
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
           <FileText className="w-4 h-4 text-blue-600 dark:text-blue-300 shrink-0" />
           <h3>{t('Экспертное заключение по профилю')}</h3>

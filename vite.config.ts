@@ -35,6 +35,8 @@ export default defineConfig({
             { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             { name: 'icons', test: /[\\/]node_modules[\\/]lucide-react[\\/]/ },
             { name: 'universities', test: /[\\/]shared[\\/]data[\\/]universities[\\/]/ },
+            // The radar and the model behind it: on the title page and in the cabinet, so one cached file for both.
+            { name: 'radar', test: /[\\/]src[\\/]components[\\/]radar[\\/]|[\\/]shared[\\/]logic[\\/](chance|match)\.js$/ },
           ],
         },
       },

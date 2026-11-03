@@ -241,7 +241,7 @@ export const ProfileSection: React.FC<ProfileSectionProps> = (props) => {
 };
 
 const TestBanner: React.FC<{ icon: LucideIcon; title: string; text: string; cta: string; onClick: () => void }> = ({ icon: Icon, title, text, cta, onClick }) => (
-  <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl border border-blue-100 bg-blue-50/60 dark:border-blue-500/20 dark:bg-blue-500/10 p-4">
+  <div className="flex flex-col sm:flex-row sm:items-center gap-3 rounded-xl ar-callout p-4">
     <div className="flex items-start sm:items-center gap-3 flex-1 min-w-0">
       <span className="ar-icon-tile bg-white dark:bg-blue-500/15">
         <Icon className="w-[18px] h-[18px]" />

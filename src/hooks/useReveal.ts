@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 
 /**
  * Adds `.is-visible` to every `.reveal` descendant of the returned ref once it scrolls into view
@@ -23,7 +23,8 @@ export function useRevealObserver<T extends HTMLElement>() {
           }
         }
       },
-      { rootMargin: '0px 0px -10% 0px', threshold: 0.12 },
+      // Fires just before the element scrolls in, so a fast scroll never lands on an empty block.
+      { rootMargin: '0px 0px 6% 0px', threshold: 0 },
     );
     targets.forEach((el) => io.observe(el));
     return () => io.disconnect();
@@ -31,42 +32,19 @@ export function useRevealObserver<T extends HTMLElement>() {
   return ref;
 }
 
-/** Counts from 0 to `target` once the element is on screen. */
-export function useCountUp(target: number, duration = 1400) {
-  const ref = useRef<HTMLElement | null>(null);
-  const [value, setValue] = useState(0);
+/** Is the element on screen right now? Used to run the radar's motion only while somebody can see it. */
+export function useInView(ref: RefObject<HTMLElement | null>) {
+  const [inView, setInView] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let raf = 0;
-    const run = () => {
-      const start = performance.now();
-      const tick = (now: number) => {
-        const p = Math.min(1, (now - start) / duration);
-        const eased = 1 - Math.pow(1 - p, 3);
-        setValue(Math.round(target * eased));
-        if (p < 1) raf = requestAnimationFrame(tick);
-      };
-      raf = requestAnimationFrame(tick);
-    };
     if (!('IntersectionObserver' in window)) {
-      setValue(target);
+      setInView(true);
       return;
     }
-    const io = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
-          run();
-          io.disconnect();
-        }
-      },
-      { threshold: 0.4 },
-    );
+    const io = new IntersectionObserver((entries) => setInView(entries.some((e) => e.isIntersecting)), { threshold: 0.05 });
     io.observe(el);
-    return () => {
-      io.disconnect();
-      cancelAnimationFrame(raf);
-    };
-  }, [target, duration]);
-  return { ref, value };
+    return () => io.disconnect();
+  }, [ref]);
+  return inView;
 }

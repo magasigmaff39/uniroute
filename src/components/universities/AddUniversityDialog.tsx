@@ -62,7 +62,7 @@ export const AddUniversityDialog: React.FC<AddUniversityDialogProps> = ({ open, 
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/40 backdrop-blur-[2px] animate-fadeIn" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/50 animate-fadeIn" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={t('uni.add.title')} className="w-full sm:max-w-xl max-h-[calc(100dvh-2rem)] sm:max-h-[min(44rem,calc(100dvh-3rem))] flex flex-col overflow-hidden rounded-2xl bg-[var(--surface-raised)] border border-[var(--line)] shadow-[var(--shadow-overlay)] animate-popIn">
         <div className="pl-4 pr-2 sm:pl-5 sm:pr-3 py-2.5 border-b border-[var(--line)] flex items-center gap-1.5 shrink-0">
           {picked && (

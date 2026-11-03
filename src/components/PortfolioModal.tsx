@@ -42,6 +42,7 @@ import type {
 import { portfolioApi, tasksApi, documentsApi, ApiError, type PortfolioMeta } from '../lib/api';
 import { UNIVERSITY_DATABASE } from '../data/universities';
 import { useI18n } from '../i18n/I18nContext';
+import { ListSkeleton } from './ui/Lazy';
 import { useToast } from '../context/ToastContext';
 import { Markdown } from './ui/Markdown';
 import { UniversityCrest } from './ui/UniversityCrest';
@@ -84,7 +85,7 @@ const labelCls = 'ar-label';
 const panelCls = 'rounded-xl border border-[var(--line)] bg-[var(--surface-raised)]';
 const softPanelCls = 'rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)]';
 /** Small uppercase label above a block of the evaluation. */
-const microLabelCls = 'text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400';
+const microLabelCls = 'ar-micro text-slate-500 dark:text-zinc-400';
 /** Title of a block inside the portfolio panel. */
 const blockTitleCls = 'text-base font-semibold text-slate-900 dark:text-white';
 
@@ -348,14 +349,14 @@ export const PortfolioModal: React.FC<PortfolioModalProps> = ({ isOpen, onClose,
   const evaluatedItems = evaluation ? [...evaluation.items].sort((a, b) => b.score - a.score) : [];
 
   const renderTabSwitch = (className = '') => (
-    <div className={`grid grid-cols-2 p-1 rounded-2xl bg-slate-100 dark:bg-zinc-900 border border-[var(--line)] ${className}`}>
+    <div className={`grid grid-cols-2 gap-0.5 p-1 rounded-xl border border-[var(--line-strong)] ${className}`}>
       {(['items', 'evaluate'] as const).map((k) => (
         <button
           key={k}
           type="button"
           onClick={() => setTab(k)}
-          className={`min-h-9 px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition inline-flex items-center justify-center gap-1.5 ${
-            tab === k ? 'bg-white text-slate-900 shadow-sm dark:bg-zinc-800 dark:text-white' : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
+          className={`min-h-9 px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition inline-flex items-center justify-center gap-1.5 ${
+            tab === k ? 'bg-[var(--ink-strong)] text-[var(--bg)]' : 'text-slate-500 hover:text-slate-900 dark:text-zinc-400 dark:hover:text-white'
           }`}
           aria-pressed={tab === k}
         >
@@ -369,7 +370,7 @@ export const PortfolioModal: React.FC<PortfolioModalProps> = ({ isOpen, onClose,
 
   return (
     <div
-      className={isPage ? 'py-2 sm:py-4' : 'fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/40 backdrop-blur-[2px] animate-fadeIn'}
+      className={isPage ? 'py-2 sm:py-4' : 'fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-slate-950/50 animate-fadeIn'}
       onMouseDown={(e) => {
         if (!isPage && e.target === e.currentTarget) onClose();
       }}
@@ -623,12 +624,10 @@ export const PortfolioModal: React.FC<PortfolioModalProps> = ({ isOpen, onClose,
 
                 {/* List */}
                 {loading && !items.length ? (
-                  <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-zinc-400 py-8 justify-center">
-                    <Loader2 className="w-4 h-4 animate-spin" /> {t('common.loading')}
-                  </div>
+                  <ListSkeleton rows={3} />
                 ) : !items.length ? (
-                  <div className="px-6 py-10 rounded-xl border border-dashed border-[var(--line-strong)] text-center flex flex-col items-center">
-                    <span className="ar-icon-tile w-11 h-11">
+                  <div className="ar-empty">
+                    <span className="ar-empty-mark">
                       <Trophy className="w-5 h-5" />
                     </span>
                     <p className="text-base font-semibold text-slate-900 dark:text-white mt-3">{t('portfolio.emptyTitle')}</p>
@@ -675,7 +674,7 @@ export const PortfolioModal: React.FC<PortfolioModalProps> = ({ isOpen, onClose,
                                     </span>
                                     {rec && <span className={`ar-badge ${recTone(rec)}`}>{t(`portfolio.rec.${rec}`)}</span>}
                                     {it.ai.useInEssay && (
-                                      <span className="ar-badge bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-200">
+                                      <span className="ar-badge ar-badge-dream">
                                         <Quote className="w-3 h-3" /> {t('portfolio.useInEssay')}
                                       </span>
                                     )}
@@ -879,7 +878,7 @@ export const PortfolioModal: React.FC<PortfolioModalProps> = ({ isOpen, onClose,
                                 {u.tier && (
                                   <span
                                     className={`ar-badge shrink-0 ${
-                                      u.tier === 'Safety' ? 'ar-badge-green' : u.tier === 'Dream' ? 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-200' : 'ar-badge-blue'
+                                      u.tier === 'Safety' ? 'ar-badge-green' : u.tier === 'Dream' ? 'ar-badge-dream' : 'ar-badge-blue'
                                     }`}
                                   >
                                     {t(`portfolio.targets.tier.${u.tier}`)}
@@ -934,7 +933,7 @@ export const PortfolioModal: React.FC<PortfolioModalProps> = ({ isOpen, onClose,
                                       {it && <span className="text-[11px] text-slate-500 dark:text-zinc-400">{typeLabel(it.type)}</span>}
                                       <span className={`ar-badge ${recTone(r.recommendation)}`}>{t(`portfolio.rec.${r.recommendation}`)}</span>
                                       {r.useInEssay && (
-                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-violet-700 dark:text-violet-300">
+                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-signal-700 dark:text-signal-300">
                                           <Quote className="w-3 h-3" /> {t('portfolio.useInEssay')}
                                         </span>
                                       )}
@@ -1022,7 +1021,7 @@ export const PortfolioModal: React.FC<PortfolioModalProps> = ({ isOpen, onClose,
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                       {evaluation.strengths?.length > 0 && (
                         <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50/70 dark:border-emerald-500/25 dark:bg-emerald-500/10">
-                          <div className="text-[11px] uppercase tracking-[0.06em] font-semibold text-emerald-800 dark:text-emerald-300 mb-1.5 inline-flex items-center gap-1">
+                          <div className="ar-micro text-emerald-800 dark:text-emerald-300 mb-1.5 inline-flex items-center gap-1">
                             <BadgeCheck className="w-3.5 h-3.5" /> {t('ai.essay.strengths')}
                           </div>
                           <ul className="list-disc pl-4 text-emerald-900 dark:text-emerald-100 space-y-1 leading-relaxed">
@@ -1034,7 +1033,7 @@ export const PortfolioModal: React.FC<PortfolioModalProps> = ({ isOpen, onClose,
                       )}
                       {evaluation.gaps?.length > 0 && (
                         <div className="p-4 rounded-xl border border-amber-200 bg-amber-50/70 dark:border-amber-500/25 dark:bg-amber-500/10">
-                          <div className="text-[11px] uppercase tracking-[0.06em] font-semibold text-amber-800 dark:text-amber-300 mb-1.5">{t('portfolio.gaps')}</div>
+                          <div className="ar-micro text-amber-800 dark:text-amber-300 mb-1.5">{t('portfolio.gaps')}</div>
                           <ul className="list-disc pl-4 text-amber-900 dark:text-amber-100 space-y-1 leading-relaxed">
                             {evaluation.gaps.map((x, i) => (
                               <li key={i}>{x}</li>
@@ -1106,7 +1105,7 @@ export const PortfolioModal: React.FC<PortfolioModalProps> = ({ isOpen, onClose,
                         )}
                         {evaluation.redFlags?.length > 0 && (
                           <div className="p-4 rounded-xl border border-rose-200 bg-rose-50/70 dark:border-rose-500/25 dark:bg-rose-500/10">
-                            <div className="text-[11px] uppercase tracking-[0.06em] font-semibold text-rose-800 dark:text-rose-300 mb-1.5">{t('ai.analyze.redFlags')}</div>
+                            <div className="ar-micro text-rose-800 dark:text-rose-300 mb-1.5">{t('ai.analyze.redFlags')}</div>
                             <ul className="list-disc pl-4 text-rose-900 dark:text-rose-100 space-y-1 leading-relaxed">
                               {evaluation.redFlags.map((x, i) => (
                                 <li key={i}>{x}</li>

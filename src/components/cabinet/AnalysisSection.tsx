@@ -5,7 +5,8 @@ import { analyzeUniversity, type Completeness, type UniversityAnalysis } from '.
 import { DOCUMENT_CHECKLIST } from '../../../shared/data/admissionsKnowledge.js';
 import { useI18n } from '../../i18n/I18nContext';
 import { UniversityCrest } from '../ui/UniversityCrest';
-import { SectionHeader, SectionTabs } from './ui';
+import { ChanceScale, TierBadge } from '../radar/parts';
+import { EmptyState, SectionHeader, SectionTabs } from './ui';
 
 export type AnalysisTab = 'universities' | 'readiness' | 'plan' | 'next';
 
@@ -31,11 +32,6 @@ interface AnalysisSectionProps {
 }
 
 const DOC_TITLE = Object.fromEntries(DOCUMENT_CHECKLIST.map((d) => [d.kind, d.title])) as Record<string, string>;
-const TIER_TONE: Record<string, string> = {
-  Safety: 'ar-badge-green',
-  Target: 'ar-badge-blue',
-  Dream: 'bg-violet-50 text-violet-700 dark:bg-violet-500/15 dark:text-violet-200',
-};
 
 /** «Анализ поступления»: the applicant's own list of universities, each analysed against the single profile. */
 export const AnalysisSection: React.FC<AnalysisSectionProps> = (props) => {
@@ -59,9 +55,9 @@ export const AnalysisSection: React.FC<AnalysisSectionProps> = (props) => {
 
       <div className="flex flex-wrap gap-2">
         {basis.map((b) => (
-          <button key={b.label} type="button" onClick={() => onNavigate(b.target)} className="group inline-flex items-center gap-2 min-h-10 px-3 py-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] text-xs shadow-[var(--shadow-card)] hover:border-[var(--line-strong)] hover:bg-slate-50 dark:hover:bg-zinc-800/50 transition">
+          <button key={b.label} type="button" onClick={() => onNavigate(b.target)} className="group inline-flex items-center gap-2 min-h-10 px-3 py-1.5 rounded-lg border border-[var(--line)] bg-[var(--surface-raised)] text-xs hover:border-[var(--line-strong)] transition-colors">
             <span className="font-medium text-slate-500 dark:text-zinc-400">{b.label}:</span>
-            <span className="font-semibold tabular-nums text-slate-900 dark:text-white">{b.value}</span>
+            <span className="font-mono font-medium tabular-nums text-slate-900 dark:text-white">{b.value}</span>
             <ChevronRight className="w-3.5 h-3.5 -mr-0.5 text-slate-400 group-hover:text-slate-600 dark:group-hover:text-zinc-300 transition" />
           </button>
         ))}
@@ -92,10 +88,7 @@ export const AnalysisSection: React.FC<AnalysisSectionProps> = (props) => {
           </div>
 
           {rows.length === 0 ? (
-            <div className="ar-card px-6 py-10 text-center">
-              <p className="text-base font-semibold text-slate-900 dark:text-white">{t('analysis.list.empty')}</p>
-              <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1 leading-relaxed">{t('analysis.list.emptyText')}</p>
-            </div>
+            <EmptyState icon={<Plus className="w-5 h-5" />} title={t('analysis.list.empty')} text={t('analysis.list.emptyText')} />
           ) : (
             rows.map(({ uni, a }) => <UniversityCard key={uni.id} uni={uni} a={a} plan={profile.universityPlans?.[uni.id]} onRemove={() => onRemoveUniversity(uni.id)} onNavigate={onNavigate} />)
           )}
@@ -134,7 +127,7 @@ const CheckList: React.FC<{ tone: 'met' | 'improve' | 'missing'; title: string; 
   const color = tone === 'met' ? 'text-emerald-600 dark:text-emerald-400' : tone === 'improve' ? 'text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-zinc-400';
   return (
     <div>
-      <p className={`text-[11px] font-semibold uppercase tracking-[0.06em] mb-2 ${color}`}>{title}</p>
+      <p className={`ar-micro mb-2 ${color}`}>{title}</p>
       <ul className="space-y-1.5">
         {items.map((c) => (
           <li key={c.key} className="flex items-start gap-2 text-sm text-slate-700 dark:text-zinc-200">
@@ -164,17 +157,18 @@ const UniversityCard: React.FC<{ uni: University; a: UniversityAnalysis; plan?: 
               {plan?.program || plan?.year ? ` · ${[plan.program, plan.year].filter(Boolean).join(' · ')}` : ''}
             </p>
           </div>
-          <span className={`ar-badge shrink-0 ${TIER_TONE[a.tier] ?? ''}`}>{t(`uni.tier.${a.tier}`)}</span>
+          <TierBadge tier={a.tier} className="shrink-0" />
         </div>
 
-        <div className="grid grid-cols-3 gap-2 mt-4">
-          <Stat label={t('analysis.match')} value={a.matchPercent === null ? '—' : `${a.matchPercent}%`} />
+        <dl className="grid grid-cols-3 mt-4 border-y border-[var(--line)] divide-x divide-[var(--line)]">
           <Stat label={t('analysis.admission')} value={`~${a.admission}%`} />
+          <Stat label={t('analysis.match')} value={a.matchPercent === null ? '—' : `${a.matchPercent}%`} />
           <Stat
             label={t('analysis.grantRange')}
             value={!a.grant.available ? t('analysis.grant.none') : a.grant.range ? `${a.grant.range[0]}–${a.grant.range[1]}%` : t('analysis.grant.unknown')}
           />
-        </div>
+        </dl>
+        <ChanceScale value={a.admission} className="mt-3" />
 
         <div className="flex flex-wrap items-center gap-2 mt-4">
           <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} className="ar-btn ar-btn-secondary flex-1 sm:flex-none">
@@ -277,15 +271,15 @@ const UniversityCard: React.FC<{ uni: University; a: UniversityAnalysis; plan?: 
 };
 
 const Stat: React.FC<{ label: string; value: string }> = ({ label, value }) => (
-  <div className="rounded-xl bg-slate-50 dark:bg-zinc-800/40 border border-[var(--line)] px-2.5 sm:px-3 py-2 sm:py-2.5 min-w-0">
-    <p className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-zinc-400 leading-tight">{label}</p>
-    <p className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tabular-nums mt-1 leading-snug break-words">{value}</p>
+  <div className="py-2.5 px-2.5 sm:px-3 first:pl-0 min-w-0">
+    <dt className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-zinc-400 leading-tight">{label}</dt>
+    <dd className="font-display text-base sm:text-lg font-semibold text-slate-900 dark:text-white tabular-nums mt-1 leading-snug break-words">{value}</dd>
   </div>
 );
 
 const Detail: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <div>
-    <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-slate-500 dark:text-zinc-400 mb-2">{title}</p>
+    <p className="ar-micro text-slate-500 dark:text-zinc-400 mb-2">{title}</p>
     {children}
   </div>
 );

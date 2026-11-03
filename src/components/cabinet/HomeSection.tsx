@@ -11,6 +11,7 @@ import { essayProgress, ESSAY_STAGES } from '../../utils/essay';
 import { useI18n } from '../../i18n/I18nContext';
 import { UniversityCrest } from '../ui/UniversityCrest';
 import { StatusBadge, daysText } from '../planner/ui';
+import { ProfileRadar } from '../radar/ProfileRadar';
 
 interface HomeSectionProps {
   user: UserAccount;
@@ -57,20 +58,20 @@ const GoalHub: React.FC<{ goal: StudyGoal; onNavigate: (t: NavTarget) => void }>
   ];
   const sections = [...config.menu.filter((s) => s !== 'home' && s !== 'news'), 'family' as AppSection];
   return (
-    <section className="ar-card p-5 sm:p-6 animate-fadeInUp-delay-2">
+    <section className="ar-card p-5 sm:p-6 animate-fadeIn">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-base font-semibold text-slate-900 dark:text-white">{t('home.mode', { goal: t(`goal.${goal}`) })}</h2>
         <button type="button" onClick={() => onNavigate({ section: 'settings' })} className="ar-link text-[13px] min-h-8">
           {t('home.mode.change')} <ArrowRight className="w-3.5 h-3.5" />
         </button>
       </div>
-      <dl className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
+      <dl className="grid grid-cols-1 md:grid-cols-3 mt-4 border-y border-[var(--line)] divide-y md:divide-y-0 md:divide-x divide-[var(--line)]">
         {facts.map(([Icon, key]) => (
-          <div key={key} className="rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-3.5">
-            <dt className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-zinc-400">
+          <div key={key} className="py-3 md:px-4 md:first:pl-0">
+            <dt className="flex items-center gap-1.5 ar-micro text-slate-500 dark:text-zinc-400">
               <Icon className="w-3.5 h-3.5" /> {t(`home.mode.${key}`)}
             </dt>
-            <dd className="text-sm text-slate-800 dark:text-zinc-200 mt-1 leading-snug">{t(`goal.${goal}.${key}`)}</dd>
+            <dd className="text-sm text-slate-800 dark:text-zinc-200 mt-1.5 leading-snug">{t(`goal.${goal}.${key}`)}</dd>
           </div>
         ))}
       </dl>
@@ -79,10 +80,8 @@ const GoalHub: React.FC<{ goal: StudyGoal; onNavigate: (t: NavTarget) => void }>
           const Icon = HUB_ICONS[s] || FolderOpen;
           return (
             <li key={s}>
-              <button type="button" onClick={() => onNavigate({ section: s })} className="w-full h-full flex items-center gap-2.5 rounded-xl border border-[var(--line)] p-3 text-left hover:border-[var(--line-strong)] hover:bg-[var(--surface-subtle)] transition-colors">
-                <span className="ar-icon-tile !w-8 !h-8 !rounded-lg">
-                  <Icon className="w-4 h-4" />
-                </span>
+              <button type="button" onClick={() => onNavigate({ section: s })} className="w-full h-full min-h-11 flex items-center gap-2.5 rounded-lg border border-[var(--line)] px-3 py-2.5 text-left hover:border-[var(--line-strong)] hover:bg-[var(--surface-subtle)] transition-colors">
+                <Icon className="w-4 h-4 text-slate-500 dark:text-zinc-400 shrink-0" />
                 <span className="text-sm font-semibold text-slate-900 dark:text-white leading-snug">{t(`nav.section.${s}`)}</span>
               </button>
             </li>
@@ -122,22 +121,12 @@ const Ring: React.FC<{ value: number }> = ({ value }) => {
   );
 };
 
-/** The road from the logo, drawn faintly in the corner of the "next step" card. */
-const RoadMotif: React.FC = () => (
-  <svg viewBox="0 0 320 180" className="absolute -right-6 -bottom-8 w-[300px] h-auto pointer-events-none text-blue-600 dark:text-blue-400 opacity-[0.09] dark:opacity-[0.12]" aria-hidden>
-    <path d="M10 170 C 90 170, 110 95, 175 88 S 270 60, 305 12" fill="none" stroke="currentColor" strokeWidth="30" strokeLinecap="round" />
-    <path d="M10 170 C 90 170, 110 95, 175 88 S 270 60, 305 12" fill="none" stroke="white" strokeWidth="3" strokeDasharray="12 12" strokeLinecap="round" className="dark:stroke-[#0a1019]" />
-  </svg>
-);
-
 /** A card of the home dashboard: a title with a link to its section and the content. */
 const Widget: React.FC<{ icon: IconType; title: string; action: string; onAction: () => void; children: React.ReactNode }> = ({ icon: Icon, title, action, onAction, children }) => (
   <section className="ar-card p-5 flex flex-col">
-    <div className="flex items-center justify-between gap-3 mb-4">
-      <h2 className="text-[15px] font-semibold text-slate-900 dark:text-white inline-flex items-center gap-2.5 min-w-0">
-        <span className="ar-icon-tile !w-8 !h-8 !rounded-lg">
-          <Icon className="w-4 h-4" />
-        </span>
+    <div className="flex items-center justify-between gap-3 mb-4 pb-3 border-b border-[var(--line)]">
+      <h2 className="text-[15px] font-semibold text-slate-900 dark:text-white inline-flex items-center gap-2 min-w-0">
+        <Icon className="w-4 h-4 text-slate-500 dark:text-zinc-400 shrink-0" />
         <span className="truncate">{title}</span>
       </h2>
       <button type="button" onClick={onAction} className="ar-link text-[13px] shrink-0 min-h-8 px-1">
@@ -194,7 +183,7 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, complet
   const tools: { icon: IconType; tile: string; title: string; text: string; value: React.ReactNode; onClick: () => void; footer?: React.ReactNode }[] = [
     {
       icon: PenLine,
-      tile: '!bg-violet-50 !text-violet-600 dark:!bg-violet-500/12 dark:!text-violet-300',
+      tile: '!bg-signal-50 !text-signal-600 dark:!bg-signal-500/12 dark:!text-signal-300',
       title: t('nav.essay'),
       text: t(essayStages ? 'home.w.essay.progress' : 'home.w.essay.start', { n: essayStages }),
       value: `${essayStages}/${ESSAY_STAGES.length}`,
@@ -202,7 +191,7 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, complet
       footer: (
         <span className="flex gap-1 mt-4" aria-hidden>
           {ESSAY_STAGES.map((s, i) => (
-            <span key={s} className={`flex-1 h-1.5 rounded-full ${i < essayStages ? 'bg-violet-500' : 'bg-slate-100 dark:bg-zinc-800'}`} />
+            <span key={s} className={`flex-1 h-1.5 rounded-full ${i < essayStages ? 'bg-signal-500' : 'bg-slate-100 dark:bg-zinc-800'}`} />
           ))}
         </span>
       ),
@@ -227,23 +216,22 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, complet
 
   return (
     <div className="space-y-6">
-      <header className="animate-fadeInUp">
-        <p className="ar-kicker mb-1.5">{t('home.kicker')}</p>
-        <h1 className="text-2xl sm:text-[28px] leading-tight font-bold text-slate-950 dark:text-white">{t('home.hello', { name: user.firstName })}</h1>
+      <header className="animate-fadeIn">
+        <p className="ar-kicker mb-2.5">{t('home.kicker')}</p>
+        <h1 className="text-[1.75rem] sm:text-[2.125rem] leading-[1.12] font-bold tracking-[-0.026em] text-slate-950 dark:text-white">{t('home.hello', { name: user.firstName })}</h1>
         <p className="text-sm sm:text-[15px] text-slate-500 dark:text-zinc-400 mt-2 max-w-2xl leading-relaxed">{t(testPassed || !config.usesTest ? 'home.lead' : 'home.lead.noTest')}</p>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 animate-fadeInUp-delay-1">
-        <section className="lg:col-span-2 relative overflow-hidden rounded-2xl border border-blue-100 bg-blue-50/60 dark:border-blue-500/20 dark:bg-blue-500/[0.07] p-5 sm:p-7">
-          <RoadMotif />
-          <div className="relative max-w-xl">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 animate-fadeIn">
+        <section className="lg:col-span-2 ar-callout p-5 pl-6 sm:p-7 sm:pl-8">
+          <div className="max-w-xl">
             <p className="ar-kicker">{t('home.nextLabel')}</p>
-            <h2 className="text-xl sm:text-[22px] leading-snug font-semibold text-slate-950 dark:text-white mt-1.5">{t(`${next.key}.title`, next.vars)}</h2>
+            <h2 className="text-[1.375rem] sm:text-[1.625rem] leading-[1.18] font-semibold text-slate-950 dark:text-white mt-2.5 [text-wrap:balance]">{t(`${next.key}.title`, next.vars)}</h2>
             <p className="text-sm text-slate-600 dark:text-zinc-300 mt-2 leading-relaxed">{t(`${next.key}.text`, next.vars)}</p>
             <button type="button" onClick={() => onNavigate(next.target)} className="ar-btn ar-btn-primary ar-btn-lg mt-6 group">
-              {!testPassed && config.usesTest && <ClipboardList className="w-4 h-4" />}
+              {!testPassed && config.usesTest && <ClipboardList />}
               {t(`${next.key}.cta`)}
-              <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" />
+              <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
             </button>
           </div>
         </section>
@@ -261,7 +249,7 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, complet
       </div>
 
       {!profile.studyGoal && (
-        <section className="ar-card p-5 sm:p-6 animate-fadeInUp-delay-1 border-blue-200 dark:border-blue-500/30">
+        <section className="ar-card p-5 sm:p-6 animate-fadeIn">
           <GoalPicker value={undefined} onChange={onPickGoal} role={profile.userRole} onRoleChange={onRoleChange} />
         </section>
       )}
@@ -307,7 +295,7 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, complet
           </Widget>
         </div>
       ) : !testPassed ? (
-        <section className="ar-card p-5 sm:p-6 animate-fadeInUp-delay-2">
+        <section className="ar-card p-5 sm:p-6 animate-fadeIn">
           <h2 className="text-base font-semibold text-slate-900 dark:text-white">{t('home.locked.title')}</h2>
           <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">{t('home.locked.text')}</p>
           <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mt-5">
@@ -333,40 +321,36 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, complet
         </section>
       ) : (
         <>
-          <section className="ar-card p-5 sm:p-6 animate-fadeInUp-delay-2">
+          {/* The applicant's route: finished stops are solid, the current one carries the route's colour */}
+          <section className="ar-card p-5 sm:p-6 animate-fadeIn">
             <div className="flex items-center justify-between gap-3 mb-5">
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">{t('home.path')}</h2>
-              <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 tabular-nums">
+              <span className="font-mono text-xs text-slate-500 dark:text-zinc-400 tabular-nums">
                 {doneSteps} / {path.length}
               </span>
             </div>
-            <ol className="grid grid-cols-1 sm:grid-cols-4 gap-1 sm:gap-3">
+            <ol className="relative grid grid-cols-1 sm:grid-cols-4 sm:gap-3">
+              <span aria-hidden className="absolute left-[9px] top-3 bottom-3 border-l border-dashed border-[var(--line-strong)] sm:left-0 sm:right-[12%] sm:bottom-auto sm:top-[9px] sm:border-l-0 sm:border-t" />
               {path.map((step, i) => {
                 const current = i === currentIndex;
-                const last = i === path.length - 1;
                 return (
                   <li key={step.key} className="relative">
-                    {!last && <span aria-hidden className={`hidden sm:block absolute top-4 left-11 right-0 h-0.5 rounded-full ${step.done ? 'bg-emerald-400/70' : 'bg-slate-200 dark:bg-zinc-800'}`} />}
                     <button
                       type="button"
                       onClick={() => onNavigate(step.target)}
                       aria-current={current ? 'step' : undefined}
-                      className="relative w-full flex sm:flex-col items-center sm:items-start gap-3 rounded-xl p-2 -m-2 text-left hover:bg-slate-50 dark:hover:bg-zinc-800/40 transition-colors"
+                      className="relative w-full min-h-11 flex sm:flex-col items-center sm:items-start gap-3 rounded-lg py-2 sm:py-0 text-left group"
                     >
-                      <span
-                        className={`w-8 h-8 rounded-full flex items-center justify-center text-[13px] font-semibold shrink-0 ${
-                          step.done
-                            ? 'bg-emerald-500 text-white'
-                            : current
-                              ? 'bg-blue-600 text-white shadow-[0_0_0_4px_rgb(14_100_210_/_0.15)]'
-                              : 'bg-slate-100 text-slate-500 dark:bg-zinc-800 dark:text-zinc-400'
-                        }`}
-                      >
-                        {step.done ? <Check className="w-4 h-4" /> : i + 1}
+                      <span className="relative z-10 w-5 h-5 flex items-center justify-center shrink-0 bg-[var(--surface-raised)]">
+                        {step.done ? (
+                          <Check className="w-4 h-4 text-[var(--tier-safety)]" />
+                        ) : (
+                          <span aria-hidden className={`rotate-45 ${current ? 'w-2.5 h-2.5 bg-[var(--signal)]' : 'w-2 h-2 border border-[var(--line-strong)] bg-[var(--surface-raised)]'}`} />
+                        )}
                       </span>
-                      <span className="min-w-0">
-                        <span className="block text-sm font-semibold text-slate-900 dark:text-white leading-snug">{t(step.key)}</span>
-                        <span className={`block text-xs mt-0.5 ${current ? 'text-blue-600 dark:text-blue-300 font-medium' : 'text-slate-500 dark:text-zinc-400'}`}>
+                      <span className="min-w-0 sm:pb-1">
+                        <span className="block text-sm font-semibold text-slate-900 dark:text-white leading-snug group-hover:underline underline-offset-2">{t(step.key)}</span>
+                        <span className={`block text-xs mt-0.5 ${current ? 'text-[var(--signal-ink)] font-medium' : 'text-slate-500 dark:text-zinc-400'}`}>
                           {t(step.done ? 'home.status.done' : current ? 'home.status.current' : 'home.status.todo')}
                         </span>
                       </span>
@@ -377,7 +361,20 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, complet
             </ol>
           </section>
 
-          <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-fadeInUp-delay-3">
+          {config.usesTest && (
+            <ProfileRadar
+              profile={profile}
+              labelIds={profile.targetUniversityIds || []}
+              actions={() => (
+                <button type="button" onClick={() => onNavigate({ section: 'universities', sub: 'pick' })} className="ar-btn ar-btn-secondary w-full">
+                  {t('radar.open')} <ArrowRight />
+                </button>
+              )}
+              className="animate-fadeIn"
+            />
+          )}
+
+          <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-fadeIn">
             {stats.map(({ icon: Icon, label, value, target }) => (
               <button key={label} type="button" onClick={() => onNavigate(target)} className="ar-card p-5 text-left group">
                 <span className="flex items-start justify-between gap-3">

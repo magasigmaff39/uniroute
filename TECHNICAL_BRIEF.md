@@ -414,7 +414,7 @@ show("F UNT 120   :", { ...base, hasUnt: true, untScore: 120 });
 | Google News RSS | Google | Новости вуза | Запрос → RSS | `news.service.js` | Таймаут 12 с, кеш 60 мин |
 | YouTube RSS | Google | Видео официальных каналов | `channel_id` → RSS | `social.service.js` | Кеш 12 ч |
 | Gmail SMTP (nodemailer) | Google | OTP-коды, письмо с планом | HTML-письмо | `mail.service.js` | Без настроек почта отключена (`GET /api/mail/status`) |
-| Google Fonts | Google | Шрифты Inter и Onest | — | `index.html` | Системные шрифты |
+| Google Fonts | Google | Шрифты Geologica, Inter и IBM Plex Mono | — | `index.html` | Системные шрифты |
 | Аналитика | — | **Не используется** | — | — | — |
 | Внешние API с данными о вузах | — | **Не используются**: данные о вузах статические | — | — | — |
 
@@ -623,7 +623,7 @@ npm run dev                 # frontend http://localhost:5173 + backend http://12
 | firebase, firebase-admin | npm | Firebase SDK | Apache-2.0 |
 | firebase-functions | npm | Cloud Functions | MIT |
 | concurrently, oxlint | npm | Dev-запуск, линтер | MIT |
-| Inter, Onest | Google Fonts | Шрифты | SIL OFL |
+| Geologica, Inter, IBM Plex Mono | Google Fonts | Шрифты | SIL OFL |
 | Gemini (модели уровней fast / smart / deep) | Google, API | Предобученные LLM | Условия Google AI |
 | gpt-oss-120b, gpt-oss-20b, whisper-large-v3-turbo | через Groq API | Предобученные модели (резерв, транскрибация) | Условия Groq / лицензии моделей |
 | Firebase Hosting, Functions, Firestore, Auth, Storage, Secret Manager | Google | Инфраструктура | Облачный сервис |

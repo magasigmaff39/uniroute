@@ -122,8 +122,8 @@ export const ProgramsSection: React.FC<ProgramsSectionProps> = ({ profile, plann
           {favorites.filter((id) => PROGRAM_DATABASE.some((p) => p.id === id)).length ? (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">{favorites.map((id) => card(id))}</div>
           ) : (
-            <div className="px-6 py-10 rounded-2xl border border-dashed border-[var(--line-strong)] flex flex-col items-center text-center gap-3">
-              <span className="ar-icon-tile w-12 h-12 rounded-2xl">
+            <div className="ar-empty gap-3">
+              <span className="ar-empty-mark">
                 <Star className="w-6 h-6" />
               </span>
               <p className="text-sm font-semibold text-slate-900 dark:text-white">{t('prog.favoritesEmpty')}</p>
