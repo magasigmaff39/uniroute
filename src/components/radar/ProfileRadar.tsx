@@ -48,13 +48,11 @@ export const ProfileRadar: React.FC<ProfileRadarProps> = ({ profile, universitie
   const selected = points.find((p) => p.id === (chosen ?? fallbackId)) ?? null;
 
   return (
-    <section className={`dark relative isolate rounded-3xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] overflow-hidden shadow-[0_30px_80px_-40px_rgb(36_89_236/0.55)] ${className}`}>
+    <section className={`dark relative isolate rounded-3xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] overflow-hidden shadow-[0_30px_80px_-44px_rgb(11_14_22/0.7)] ${className}`}>
       <div className="ar-sky" aria-hidden />
-      <div className="ar-stars" aria-hidden />
-      <div className="relative grid grid-cols-1 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-0">
-        <div className="relative p-3 sm:p-6">
-          <div className="ar-grid" aria-hidden />
-          <ChanceRadar points={points} sectors={sectors} selectedId={selected?.id} onSelect={setChosen} labelIds={labels} dimIds={dimIds} sweep={sweep} ariaLabel={t('radar.own.aria')} className="max-w-[620px] mx-auto" />
+      <div className="relative grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] gap-0">
+        <div className="relative px-5 pt-8 pb-6 sm:p-10 flex items-center justify-center">
+          <ChanceRadar points={points} sectors={sectors} selectedId={selected?.id} onSelect={setChosen} labelIds={labels} dimIds={dimIds} sweep={sweep} ariaLabel={t('radar.own.aria')} className="max-w-[500px] mx-auto" />
         </div>
 
         <div className="min-w-0 p-3 pt-0 sm:p-6 sm:pt-0 lg:pt-6 lg:pl-0 flex flex-col gap-3">

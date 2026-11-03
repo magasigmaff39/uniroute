@@ -106,13 +106,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onRegister, onLogin, o
 
       {/* ------------------------------------------------------------ THE BASE IN NUMBERS: a card that rises over the sky's edge */}
       <section aria-label={t('landing.marquee')} className="relative z-10 ar-wrap -mt-6 sm:-mt-10">
-        <dl className="reveal grid grid-cols-2 lg:grid-cols-4 rounded-3xl border border-[var(--line)] bg-[var(--surface-raised)] shadow-[0_30px_60px_-30px_rgb(15_23_45/0.35)] overflow-hidden">
+        <dl className="reveal grid grid-cols-2 lg:grid-cols-4 rounded-3xl border border-[var(--line)] bg-[var(--surface-raised)] shadow-[0_30px_60px_-36px_rgb(11_14_22/0.3)] overflow-hidden">
           {stats.map((s, i) => (
             // The key must not depend on the text: a language switch would mount new, never-revealed elements.
             <div key={i} className={`flex flex-col px-4 sm:px-7 py-6 sm:py-8 border-[var(--line)] ${i % 2 ? 'border-l' : ''} ${i < 2 ? 'border-b lg:border-b-0' : ''} ${i === 2 ? 'lg:border-l' : ''}`}>
               {/* Term first for screen readers, the number first for the eye */}
               <dt className="order-last mt-2.5 text-[13px] leading-snug text-[var(--muted)]">{s.label}</dt>
-              <dd className="font-display text-[clamp(2.25rem,5.5vw,3.5rem)] leading-none font-bold tracking-[-0.04em] text-[var(--ink-strong)]">
+              <dd className="font-display text-[clamp(2.25rem,5.5vw,3.5rem)] leading-none font-semibold tracking-[-0.04em] text-[var(--ink-strong)]">
                 <span className="ar-gradient-text-auto">
                   <CountUp value={s.value} suffix={s.suffix} />
                 </span>
@@ -128,8 +128,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onRegister, onLogin, o
         <div className="ar-marquee overflow-hidden" tabIndex={0}>
           <ul className="ar-marquee-track flex w-max gap-3 pr-3">
             {[...indexItems, ...indexItems].map((u, i) => (
-              <li key={`${u.id}-${i}`} aria-hidden={i >= indexItems.length} className="shrink-0 inline-flex items-center gap-2.5 h-12 pl-1.5 pr-4 rounded-2xl border border-[var(--line)] bg-[var(--surface-raised)] shadow-[var(--shadow-card)] text-sm font-semibold text-[var(--ink)] whitespace-nowrap">
-                <UniversityCrest uni={u} size={34} rounded="rounded-xl" />
+              <li key={`${u.id}-${i}`} aria-hidden={i >= indexItems.length} className="shrink-0 inline-flex items-center gap-2.5 h-12 pl-1.5 pr-4 rounded-full border border-[var(--line)] bg-[var(--surface-raised)] text-sm font-semibold text-[var(--ink)] whitespace-nowrap">
+                <UniversityCrest uni={u} size={36} rounded="rounded-full" />
                 {u.shortName}
               </li>
             ))}
@@ -143,7 +143,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onRegister, onLogin, o
           <SectionIntro index={1} kicker={t('landing.levels.kicker')} title={t('landing.levels.title')} subtitle={t('landing.levels.subtitle')} className="lg:col-span-5 lg:sticky lg:top-24 lg:self-start" />
 
           <ol className="reveal lg:col-span-7 relative space-y-5">
-            <span aria-hidden className="reveal-line-y absolute left-[11px] top-9 bottom-24 w-0.5 rounded-full bg-gradient-to-b from-[#34bcfb] via-[#3b74fb] to-[#3b74fb]/10" />
+            <span aria-hidden className="reveal-line-y absolute left-[11px] top-9 bottom-24 w-px bg-[linear-gradient(to_bottom,var(--signal),transparent)]" />
 
             <li className="relative pl-10">
               <span aria-hidden className="absolute left-[5px] top-7 ar-waypoint !w-3.5 !h-3.5" />
@@ -211,7 +211,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onRegister, onLogin, o
                   {/* The seven steps of the applicant test (a fact, not a score) */}
                   <div className="grid grid-cols-7 gap-1.5">
                     {Array.from({ length: 7 }, (_, i) => (
-                      <div key={i} className="h-1.5 rounded-full bg-gradient-to-r from-[#34bcfb] to-[#3b74fb]" style={{ opacity: 0.45 + i * 0.09 }} />
+                      <div key={i} className="h-1 rounded-full bg-[var(--signal)]" style={{ opacity: 0.35 + i * 0.1 }} />
                     ))}
                   </div>
                 </div>
@@ -237,16 +237,16 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onRegister, onLogin, o
 
       {/* ------------------------------------------------------------ FEATURES */}
       <section id="features" className="relative scroll-mt-16 overflow-hidden">
-        <div aria-hidden className="absolute inset-x-0 top-0 h-[520px] pointer-events-none bg-[radial-gradient(ellipse_60%_60%_at_50%_0%,color-mix(in_srgb,var(--brand)_10%,transparent),transparent_70%)]" />
+        <div aria-hidden className="absolute inset-x-0 top-0 h-[520px] pointer-events-none bg-[radial-gradient(ellipse_60%_60%_at_50%_0%,color-mix(in_srgb,var(--signal)_6%,transparent),transparent_70%)]" />
         <div className="relative ar-wrap py-14 sm:py-20">
           <SectionIntro index={2} kicker={t('landing.capabilities')} title={t('landing.capTitle')} subtitle={t('landing.capSubtitle')} center className="max-w-3xl" />
 
           <ul className="mt-10 sm:mt-14 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             {FEATURES.map(({ icon: Icon, key }, i) => (
               <li key={key} className={`reveal reveal-d${(i % 3) + 1} group relative ar-card ar-card-lift p-6 sm:p-7 overflow-hidden`}>
-                <div aria-hidden className="absolute -right-16 -top-16 w-48 h-48 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-[radial-gradient(circle,color-mix(in_srgb,var(--signal)_16%,transparent),transparent_70%)]" />
+                <div aria-hidden className="absolute -right-16 -top-16 w-48 h-48 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500 bg-[radial-gradient(circle,color-mix(in_srgb,var(--signal)_9%,transparent),transparent_70%)]" />
                 <div className="relative flex items-center justify-between gap-3">
-                  <span className="ar-icon-tile !w-12 !h-12 !rounded-2xl transition-transform duration-500 group-hover:scale-110 group-hover:-rotate-3">
+                  <span className="ar-icon-tile !w-12 !h-12 !rounded-2xl transition-transform duration-500 group-hover:-translate-y-0.5">
                     <Icon className="w-[22px] h-[22px]" />
                   </span>
                   <span className="text-xs font-semibold tabular-nums text-[var(--muted)]">{two(i + 1)}</span>
@@ -286,11 +286,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onRegister, onLogin, o
         <SectionIntro index={4} kicker={t('landing.how.kicker')} title={t('landing.how.title')} subtitle={t('landing.how.subtitle')} center className="max-w-3xl" />
 
         <ol className="reveal relative mt-12 sm:mt-14 grid grid-cols-1 lg:grid-cols-6 gap-x-5 gap-y-0">
-          <span aria-hidden className="reveal-line hidden lg:block absolute left-[8%] right-[8%] top-5 h-0.5 rounded-full bg-gradient-to-r from-[#34bcfb] via-[#3b74fb] to-[#34bcfb]" />
-          <span aria-hidden className="reveal-line-y lg:hidden absolute left-5 top-5 bottom-10 w-0.5 rounded-full bg-gradient-to-b from-[#34bcfb] via-[#3b74fb] to-[#3b74fb]/20" />
+          <span aria-hidden className="reveal-line hidden lg:block absolute left-[8%] right-[8%] top-5 h-px bg-[linear-gradient(90deg,transparent,var(--signal)_15%,var(--signal)_85%,transparent)]" />
+          <span aria-hidden className="reveal-line-y lg:hidden absolute left-5 top-5 bottom-10 w-px bg-[linear-gradient(to_bottom,var(--signal),transparent)]" />
           {HOW_STEPS.map((key, i) => (
             <li key={key} className={`reveal reveal-d${i + 1} relative flex lg:flex-col lg:items-center lg:text-center gap-4 pb-7 lg:pb-0`}>
-              <span className="relative z-10 w-10 h-10 shrink-0 rounded-full flex items-center justify-center text-sm font-bold text-white bg-[image:var(--brand-grad)] shadow-[0_0_0_5px_var(--bg),0_8px_20px_-6px_rgb(36_89_236/0.6)] tabular-nums">{i + 1}</span>
+              <span className="relative z-10 w-10 h-10 shrink-0 rounded-full flex items-center justify-center font-display text-sm font-medium text-[var(--ink-strong)] bg-[var(--surface-raised)] border border-[var(--line-strong)] shadow-[0_0_0_6px_var(--bg)] tabular-nums">{i + 1}</span>
               <div className="pt-1.5 lg:pt-4">
                 <p className="text-[15px] font-semibold text-[var(--ink-strong)] [text-wrap:balance]">{t(`landing.how.${key}.title`)}</p>
                 <p className="text-[13px] text-[var(--muted)] mt-1.5 leading-relaxed">{t(`landing.how.${key}.text`)}</p>
@@ -302,10 +302,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onRegister, onLogin, o
 
       {/* ------------------------------------------------------------ REGISTRATION: back under the night sky */}
       <section id="register" className="ar-wrap pb-14 sm:pb-20 scroll-mt-20">
-        <div className="reveal dark relative isolate overflow-hidden rounded-[1.75rem] border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] shadow-[0_40px_90px_-40px_rgb(36_89_236/0.6)]">
+        <div className="reveal dark relative isolate overflow-hidden rounded-[1.75rem] border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] shadow-[0_40px_90px_-48px_rgb(11_14_22/0.7)]">
           <div className="ar-sky" aria-hidden />
-          <div className="ar-stars" aria-hidden />
-          <div className="ar-grid" aria-hidden />
           <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-x-10 gap-y-8 p-6 sm:p-10 lg:p-14 items-center">
             <div className="lg:col-span-6">
               <p className="ar-kicker">
@@ -313,8 +311,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onRegister, onLogin, o
                 <span aria-hidden className="w-6 h-px bg-[var(--line-strong)]" />
                 {t('landing.reg.kicker')}
               </p>
-              <h2 className="mt-4 text-[clamp(2rem,6vw,3.25rem)] leading-[1.06] font-bold tracking-[-0.03em] text-[var(--ink-strong)] [text-wrap:balance]">{t('landing.reg.title')}</h2>
-              <p className="mt-4 text-base leading-relaxed text-[#b9c5de] max-w-lg">{t('landing.reg.subtitle')}</p>
+              <h2 className="mt-4 text-[clamp(2rem,6vw,3.25rem)] leading-[1.06] font-semibold tracking-[-0.03em] text-[var(--ink-strong)] [text-wrap:balance]">{t('landing.reg.title')}</h2>
+              <p className="mt-4 text-base leading-relaxed text-zinc-300 max-w-lg">{t('landing.reg.subtitle')}</p>
 
               <div className="mt-7 flex flex-col min-[440px]:flex-row gap-3">
                 <button type="button" onClick={onRegister} className="ar-btn ar-btn-glow ar-btn-lg group">
@@ -335,7 +333,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onRegister, onLogin, o
             <ol className="lg:col-span-6 space-y-2.5">
               {REG_STEPS.map((key, i) => (
                 <li key={key} className={`reveal reveal-d${i + 1} ar-glass flex items-center gap-4 px-4 py-3.5`}>
-                  <span className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 text-sm font-bold text-white bg-[image:var(--brand-grad)] tabular-nums">{i + 1}</span>
+                  <span className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 font-display text-sm font-medium text-[var(--ink-strong)] border border-white/15 tabular-nums">{i + 1}</span>
                   <span className="flex-1 min-w-0">
                     <span className="block text-[15px] font-semibold text-[var(--ink-strong)]">{t(`landing.reg.${key}.title`)}</span>
                     <span className="block text-[13px] text-[var(--muted)] mt-0.5">{t(`landing.reg.${key}.text`)}</span>

@@ -36,7 +36,7 @@ export const GoalPicker: React.FC<GoalPickerProps> = ({ value, onChange, role = 
               onClick={() => onChange(id)}
               className={`relative text-left rounded-xl border p-3.5 transition-[border-color,background-color,box-shadow] duration-150 ${
                 on
-                  ? 'border-[var(--brand)] shadow-[0_0_0_1px_var(--brand),0_14px_30px_-20px_rgb(36_89_236/0.55)] bg-[var(--surface-raised)]'
+                  ? 'border-[var(--brand)] shadow-[0_0_0_1px_var(--brand),0_14px_30px_-22px_rgb(11_14_22/0.35)] bg-[var(--surface-raised)]'
                   : 'border-[var(--line)] bg-[var(--surface-raised)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-subtle)]'
               }`}
             >

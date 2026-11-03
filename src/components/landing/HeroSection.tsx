@@ -65,7 +65,7 @@ const Slider: React.FC<{ name: string; value: number; scale: { min: number; max:
     <div className="min-w-0">
       <label htmlFor={id} className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium text-[var(--muted)]">{name}</span>
-        <span className="min-w-[3rem] text-center px-2 py-0.5 rounded-full text-xs font-semibold tabular-nums text-[var(--ink-strong)] bg-[rgb(59_116_251/0.16)] border border-[rgb(110_160_255/0.22)]">{shown}</span>
+        <span className="min-w-[3rem] text-right text-[13px] font-semibold tabular-nums text-[var(--ink-strong)]">{shown}</span>
       </label>
       <input
         id={id}
@@ -109,22 +109,20 @@ export const HeroSection: React.FC<{ onStart: () => void; onLogin: () => void }>
   return (
     <section id="top" className="dark relative -mt-16 pt-16 overflow-hidden bg-[var(--bg)] text-[var(--ink)]">
       <div className="ar-sky" aria-hidden />
-      <div className="ar-stars" aria-hidden />
-      <div className="ar-grid" aria-hidden />
 
-      <div className="relative ar-wrap pt-8 sm:pt-12 lg:pt-14 pb-10 sm:pb-14">
-        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.04fr)] gap-x-10 xl:gap-x-16">
+      <div className="relative ar-wrap pt-8 sm:pt-12 lg:pt-16 pb-10 sm:pb-14">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.12fr)_minmax(0,1fr)] gap-x-10 xl:gap-x-20">
           {/* Offer */}
-          <div className="min-w-0 lg:row-start-1 lg:pt-4">
-            <p className="inline-flex max-w-full items-center gap-2.5 min-h-8 pl-2.5 pr-3.5 py-1 rounded-full ar-glass !rounded-full text-[12.5px] font-medium text-[var(--ink)] animate-fadeInUp">
-              <span className="w-2 h-2 shrink-0 rounded-full bg-[var(--signal)] animate-pulse-dot" aria-hidden />
+          <div className="min-w-0 lg:row-start-1 lg:pt-6">
+            <p className="inline-flex max-w-full items-center gap-2.5 min-h-8 pl-3 pr-3.5 py-1 rounded-full border border-white/10 text-[12.5px] font-medium text-[var(--muted)] animate-fadeInUp">
+              <span className="w-1.5 h-1.5 shrink-0 rounded-full bg-[var(--signal)] animate-pulse-dot" aria-hidden />
               <span className="truncate">{t('landing.badge')}</span>
             </p>
-            <h1 className="mt-6 font-bold text-[clamp(2.25rem,10vw,4rem)] lg:text-[clamp(2.75rem,4.3vw,4.35rem)] leading-[1.04] tracking-[-0.035em] text-[var(--ink-strong)] [text-wrap:balance]">
+            <h1 className="mt-7 font-semibold text-[clamp(2.25rem,10vw,4rem)] lg:text-[clamp(2.75rem,4.2vw,4.25rem)] leading-[1.05] tracking-[-0.035em] text-[var(--ink-strong)] [text-wrap:balance]">
               <span className="block animate-fadeInUp-delay-1">{t('landing.title1')}</span>{' '}
               <span className="block ar-gradient-text animate-fadeInUp-delay-2 pb-1">{t('landing.title2')}</span>
             </h1>
-            <p className="mt-5 sm:mt-6 max-w-xl text-base sm:text-[17px] leading-relaxed text-[#b9c5de] animate-fadeInUp-delay-3">{t('landing.subtitle')}</p>
+            <p className="mt-5 sm:mt-6 max-w-xl text-base sm:text-[17px] leading-relaxed text-zinc-300 animate-fadeInUp-delay-3">{t('landing.subtitle')}</p>
             <div className="mt-8 flex flex-col min-[440px]:flex-row gap-3 animate-fadeInUp-delay-4">
               <button type="button" onClick={onStart} className="ar-btn ar-btn-glow ar-btn-lg group">
                 {t('landing.cta.quick')}
@@ -137,9 +135,7 @@ export const HeroSection: React.FC<{ onStart: () => void; onLogin: () => void }>
             <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-[13px] text-[var(--muted)] animate-fadeInUp-delay-4">
               {[t('landing.hero.free'), t('landing.hero.quick'), t('landing.hero.detailed')].map((text) => (
                 <li key={text} className="inline-flex items-center gap-2">
-                  <span className="w-4 h-4 rounded-full flex items-center justify-center bg-[rgb(15_168_138/0.18)] text-[var(--tier-safety)]">
-                    <Check className="w-3 h-3" strokeWidth={3} />
-                  </span>
+                  <Check className="w-3.5 h-3.5 text-[var(--tier-safety)]" strokeWidth={2.5} aria-hidden />
                   {text}
                 </li>
               ))}
@@ -147,8 +143,8 @@ export const HeroSection: React.FC<{ onStart: () => void; onLogin: () => void }>
           </div>
 
           {/* The instrument */}
-          <div className="min-w-0 mt-10 lg:mt-0 lg:row-start-1 lg:row-span-2 lg:col-start-2 animate-scaleIn">
-            <div className="max-w-[660px] mx-auto">
+          <div className="min-w-0 mt-12 lg:mt-0 lg:row-start-1 lg:row-span-2 lg:col-start-2 animate-scaleIn">
+            <div className="max-w-[500px] mx-auto">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
                   <h2 className="text-sm font-semibold text-[var(--ink-strong)]">{t('landing.radar.title')}</h2>
@@ -156,12 +152,13 @@ export const HeroSection: React.FC<{ onStart: () => void; onLogin: () => void }>
                     {t('landing.radar.subtitle')}. {t('radar.hint')}.
                   </p>
                 </div>
-                <span className="hidden sm:inline-flex shrink-0 items-center gap-1.5 h-6 px-2.5 rounded-full text-[11px] font-medium text-[#9fdcff] bg-[rgb(52_188_251/0.1)] border border-[rgb(52_188_251/0.25)]">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--signal)] animate-pulse-dot" aria-hidden />
+                <span className="hidden sm:inline-flex shrink-0 items-center gap-1.5 h-6 px-2.5 rounded-full text-[11px] font-medium text-[var(--muted)] border border-white/10">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[var(--tier-safety)] animate-pulse-dot [--pulse:var(--tier-safety)]" aria-hidden />
                   {t('landing.radar.live')}
                 </span>
               </div>
-              <ChanceRadar points={points} sectors={SECTORS} selectedId={selected?.id} onSelect={setChosen} labelIds={labelIds} sweep ariaLabel={t('landing.radar.aria')} className="mt-2" />
+              <ChanceRadar points={points} sectors={SECTORS} selectedId={selected?.id} onSelect={setChosen} labelIds={labelIds} sweep ariaLabel={t('landing.radar.aria')} className="mt-6" />
+              <RadarLegend counts={counts} className="mt-8 pt-5 border-t border-white/[0.08]" />
             </div>
           </div>
 
@@ -206,15 +203,12 @@ export const HeroSection: React.FC<{ onStart: () => void; onLogin: () => void }>
           </div>
 
           {/* The readout: rings, the chosen university and what moved its estimate */}
-          <div className="lg:col-span-2 lg:row-start-3 mt-6 lg:mt-8 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-3 sm:gap-4">
-            <div className="ar-glass p-4 sm:p-5 xl:col-span-4 md:col-span-2">
-              <RadarLegend counts={counts} />
-            </div>
+          <div className="lg:col-span-2 lg:row-start-3 mt-6 lg:mt-10 grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
             {selected && uni && (
               <>
-                <div className="ar-glass p-4 sm:p-5 xl:col-span-4 min-w-0" aria-live="polite" aria-atomic="true">
+                <div className="ar-glass p-4 sm:p-5 min-w-0" aria-live="polite" aria-atomic="true">
                   <div key={uni.id} className="flex items-start gap-3 animate-fadeIn">
-                    <UniversityCrest uni={uni} size={44} rounded="rounded-xl" />
+                    <UniversityCrest uni={uni} size={44} rounded="rounded-full" />
                     <div className="flex-1 min-w-0">
                       <p className="text-sm font-semibold text-[var(--ink-strong)] truncate">{uni.name}</p>
                       <p className="text-xs text-[var(--muted)] truncate mt-0.5">
@@ -226,7 +220,7 @@ export const HeroSection: React.FC<{ onStart: () => void; onLogin: () => void }>
                   </div>
                   <ChanceScale value={selected.probability} className="mt-3.5" />
                 </div>
-                <div className="ar-glass p-4 sm:p-5 xl:col-span-4 min-w-0">
+                <div className="ar-glass p-4 sm:p-5 min-w-0">
                   <p className="text-xs font-semibold text-[var(--ink-strong)] mb-3">{t('uni.chanceFactors')}</p>
                   <FactorBars factors={selected.factors} limit={3} />
                 </div>

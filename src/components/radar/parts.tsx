@@ -22,7 +22,7 @@ export const TierBadge: React.FC<{ tier: FitTier; className?: string }> = ({ tie
 };
 
 /**
- * The chance on one continuous scale (orchid → azure → teal) with the model's tier limits marked, and a glowing
+ * The chance on one continuous scale (mauve → sapphire → jade) with the model's tier limits marked, and a round
  * marker at the estimate. Reads the same on every card, so 58 % visibly sits just under the Safety limit.
  */
 export const ChanceScale: React.FC<{ value: number; className?: string }> = ({ value, className = '' }) => {
@@ -31,14 +31,14 @@ export const ChanceScale: React.FC<{ value: number; className?: string }> = ({ v
     <div className={className} aria-hidden>
       <div className="relative h-3.5 flex items-center">
         <div
-          className="absolute inset-x-0 h-1.5 rounded-full opacity-90"
+          className="absolute inset-x-0 h-1 rounded-full opacity-80"
           style={{ background: `linear-gradient(90deg, var(--tier-dream) 0%, var(--tier-dream) ${TARGET_FROM - 6}%, var(--tier-target) ${TARGET_FROM + 6}%, var(--tier-target) ${SAFETY_FROM - 6}%, var(--tier-safety) ${SAFETY_FROM + 6}%, var(--tier-safety) 100%)` }}
         />
-        <span className="absolute top-1/2 w-0.5 h-1.5 -translate-y-1/2 bg-[var(--surface-raised)]" style={{ left: `${TARGET_FROM}%` }} />
-        <span className="absolute top-1/2 w-0.5 h-1.5 -translate-y-1/2 bg-[var(--surface-raised)]" style={{ left: `${SAFETY_FROM}%` }} />
+        <span className="absolute top-1/2 w-0.5 h-1 -translate-y-1/2 bg-[var(--bg)]" style={{ left: `${TARGET_FROM}%` }} />
+        <span className="absolute top-1/2 w-0.5 h-1 -translate-y-1/2 bg-[var(--bg)]" style={{ left: `${SAFETY_FROM}%` }} />
         <span
-          className="absolute top-1/2 w-3.5 h-3.5 -ml-[7px] -translate-y-1/2 rounded-full bg-white border-[3px] transition-[left,border-color] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          style={{ left: `${v}%`, borderColor: v >= SAFETY_FROM ? 'var(--tier-safety)' : v >= TARGET_FROM ? 'var(--tier-target)' : 'var(--tier-dream)', boxShadow: '0 0 0 3px rgb(255 255 255 / 0.12), 0 2px 8px rgb(0 0 0 / 0.35)' }}
+          className="absolute top-1/2 w-3 h-3 -ml-1.5 -translate-y-1/2 rounded-full bg-white border-2 transition-[left,border-color] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          style={{ left: `${v}%`, borderColor: v >= SAFETY_FROM ? 'var(--tier-safety)' : v >= TARGET_FROM ? 'var(--tier-target)' : 'var(--tier-dream)', boxShadow: '0 0 0 3px var(--bg), 0 2px 6px rgb(0 0 0 / 0.3)' }}
         />
       </div>
       <div className="relative h-4 mt-0.5 text-[10px] leading-4 font-medium text-[var(--muted)] tabular-nums">
@@ -53,7 +53,7 @@ export const ChanceScale: React.FC<{ value: number; className?: string }> = ({ v
   );
 };
 
-/** The factors of the estimate as signed bars, strongest first: teal pushes the chance up, orchid pulls it down. */
+/** The factors of the estimate as signed bars, strongest first: jade pushes the chance up, mauve pulls it down. */
 export const FactorBars: React.FC<{ factors: ChanceFactor[]; limit?: number }> = ({ factors, limit = 4 }) => {
   const { t } = useI18n();
   const top = [...factors].sort((a, b) => Math.abs(b.impact) - Math.abs(a.impact)).slice(0, limit);
@@ -63,15 +63,12 @@ export const FactorBars: React.FC<{ factors: ChanceFactor[]; limit?: number }> =
       {top.map((f, i) => (
         <li key={`${f.label}-${i}`} className="grid grid-cols-[5.5rem_1fr_2.25rem] items-center gap-2.5 text-xs" title={f.note}>
           <span className="truncate text-[var(--muted)]">{t(f.label)}</span>
-          <span className="h-1.5 rounded-full bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] overflow-hidden">
+          <span className="h-1 rounded-full bg-[color-mix(in_srgb,var(--ink)_8%,transparent)] overflow-hidden">
             <span
               className="block h-full rounded-full transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
               style={{
                 width: `${(Math.abs(f.impact) / max) * 100}%`,
-                background:
-                  f.impact >= 0
-                    ? 'linear-gradient(90deg, color-mix(in srgb, var(--tier-safety) 45%, transparent), var(--tier-safety))'
-                    : 'linear-gradient(90deg, color-mix(in srgb, var(--tier-dream) 45%, transparent), var(--tier-dream))',
+                background: f.impact >= 0 ? 'var(--tier-safety)' : 'var(--tier-dream)',
               }}
             />
           </span>
@@ -103,7 +100,7 @@ export const RadarReadout: React.FC<{ uni: University; probability: number; tier
   return (
     <div className="min-w-0" aria-live="polite" aria-atomic="true">
       <div key={uni.id} className="flex items-start gap-3 animate-fadeIn">
-        <UniversityCrest uni={uni} size={44} rounded="rounded-xl" />
+        <UniversityCrest uni={uni} size={44} rounded="rounded-full" />
         <div className="flex-1 min-w-0">
           <p className="text-[15px] font-semibold text-[var(--ink-strong)] leading-snug line-clamp-2">{uni.name}</p>
           <p className="text-xs text-[var(--muted)] truncate mt-0.5">
@@ -127,10 +124,10 @@ export const RadarReadout: React.FC<{ uni: University; probability: number; tier
 
 const LegendCount: React.FC<{ value: number }> = ({ value }) => {
   const shown = useTweenNumber(value, 500);
-  return <span className="font-display text-xl font-semibold leading-none tabular-nums text-[var(--ink-strong)]">{shown}</span>;
+  return <span className="font-display text-[22px] font-medium leading-none tabular-nums text-[var(--ink-strong)]">{shown}</span>;
 };
 
-/** The three rings with their limits and how many universities sit on each right now. */
+/** The three rings with their limits and how many universities sit on each right now: three columns split by hairlines. */
 export const RadarLegend: React.FC<{ counts: Record<FitTier, number>; className?: string }> = ({ counts, className = '' }) => {
   const { t } = useI18n();
   const rows: { tier: FitTier; key: string }[] = [
@@ -139,22 +136,24 @@ export const RadarLegend: React.FC<{ counts: Record<FitTier, number>; className?
     { tier: 'Dream', key: 'reach' },
   ];
   return (
-    <ul className={`grid grid-cols-3 gap-2 ${className}`}>
-      {rows.map(({ tier, key }) => (
-        <li key={tier} className="min-w-0 rounded-xl px-2.5 sm:px-3 py-2.5 border border-[var(--line)] bg-[color-mix(in_srgb,var(--ink)_3%,transparent)]">
-          <span className="flex items-center gap-2">
-            <span aria-hidden className="w-2 h-2 rounded-full shrink-0" style={{ background: `var(--tier-${tier.toLowerCase()})`, boxShadow: `0 0 10px var(--tier-${tier.toLowerCase()})` }} />
+    <ul className={`grid grid-cols-3 ${className}`}>
+      {rows.map(({ tier, key }, i) => (
+        <li key={tier} className={`min-w-0 px-3 sm:px-4 first:pl-0 last:pr-0 ${i ? 'border-l border-[var(--line-strong)]' : ''}`}>
+          <span className="flex items-center gap-1.5 text-[11px] sm:text-xs text-[var(--muted)] leading-tight">
+            <span aria-hidden className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: `var(--tier-${tier.toLowerCase()})` }} />
+            <span className="min-w-0 [overflow-wrap:anywhere] hyphens-auto">{t(`landing.radar.tier.${key}`)}</span>
+          </span>
+          <span className="block mt-2">
             <LegendCount value={counts[tier]} />
           </span>
-          <span className="block text-[11px] sm:text-xs text-[var(--ink)] mt-1.5 leading-tight [overflow-wrap:anywhere] hyphens-auto">{t(`landing.radar.tier.${key}`)}</span>
-          <span className="block text-[10px] text-[var(--muted)] mt-0.5 tabular-nums">{t(`landing.radar.range.${key}`)}</span>
+          <span className="block text-[10.5px] text-[var(--muted)] mt-1 tabular-nums">{t(`landing.radar.range.${key}`)}</span>
         </li>
       ))}
     </ul>
   );
 };
 
-/** Readiness across the four axes of the diagnostic as a glowing polygon: the shape shows the imbalance at a glance. */
+/** Readiness across the four axes of the diagnostic as a polygon: the shape shows the imbalance at a glance. */
 export const ReadinessChart: React.FC<{ axes: { label: string; value: number }[]; overall: number; caption?: string; className?: string }> = ({ axes, overall, caption, className = '' }) => {
   const size = 340;
   const c = size / 2;
@@ -172,29 +171,21 @@ export const ReadinessChart: React.FC<{ axes: { label: string; value: number }[]
       <svg viewBox={`0 0 ${size} ${size}`} className="w-full h-auto" role="img" aria-label={axes.map((a) => `${a.label} ${Math.round(a.value)}%`).join(', ')}>
         <defs>
           <linearGradient id={`${gid}-fill`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#34bcfb" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="#3b74fb" stopOpacity="0.18" />
+            <stop offset="0%" stopColor="var(--signal)" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="var(--signal)" stopOpacity="0.08" />
           </linearGradient>
-          <linearGradient id={`${gid}-stroke`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stopColor="#34bcfb" />
-            <stop offset="100%" stopColor="#3b74fb" />
-          </linearGradient>
-          <filter id={`${gid}-glow`} x="-30%" y="-30%" width="160%" height="160%">
-            <feGaussianBlur stdDeviation="6" />
-          </filter>
         </defs>
         {[25, 50, 75, 100].map((v) => (
-          <path key={v} d={d(axes.map((_, i) => at(i, (v / 100) * R)))} fill={v === 100 ? 'color-mix(in srgb, var(--brand) 4%, transparent)' : 'none'} stroke="var(--line-strong)" strokeOpacity={v === 100 ? 1 : 0.7} strokeWidth={1} strokeDasharray={v === 100 ? undefined : '2 4'} />
+          <path key={v} d={d(axes.map((_, i) => at(i, (v / 100) * R)))} fill={v === 100 ? 'color-mix(in srgb, var(--signal) 4%, transparent)' : 'none'} stroke="var(--line-strong)" strokeOpacity={v === 100 ? 1 : 0.7} strokeWidth={1} strokeDasharray={v === 100 ? undefined : '2 4'} />
         ))}
         {axes.map((_, i) => {
           const p = at(i, R);
           return <line key={i} x1={c} y1={c} x2={p.x} y2={p.y} stroke="var(--line-strong)" strokeOpacity="0.7" strokeWidth={1} />;
         })}
         <g className="animate-scaleIn" style={{ transformOrigin: `${c}px ${c}px` }}>
-          <path d={d(poly)} fill="none" stroke="#34bcfb" strokeOpacity="0.5" strokeWidth={6} filter={`url(#${gid}-glow)`} />
-          <path d={d(poly)} fill={`url(#${gid}-fill)`} stroke={`url(#${gid}-stroke)`} strokeWidth={2} strokeLinejoin="round" />
+          <path d={d(poly)} fill={`url(#${gid}-fill)`} stroke="var(--signal)" strokeWidth={1.5} strokeLinejoin="round" />
           {poly.map((p, i) => (
-            <circle key={i} cx={p.x} cy={p.y} r={4.5} fill="#fff" stroke="#3b74fb" strokeWidth={2.5} />
+            <circle key={i} cx={p.x} cy={p.y} r={3.5} fill="var(--surface-raised)" stroke="var(--signal)" strokeWidth={1.5} />
           ))}
         </g>
         {axes.map((ax, i) => {
@@ -214,8 +205,8 @@ export const ReadinessChart: React.FC<{ axes: { label: string; value: number }[]
         })}
       </svg>
       <figcaption className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-        <span className="px-2.5 py-1 rounded-xl bg-[var(--surface-raised)]/85 text-center shadow-sm">
-          <span className="block font-display text-[26px] font-semibold leading-none tabular-nums text-[var(--ink-strong)]">{shown}</span>
+        <span className="px-2.5 py-1 rounded-xl bg-[var(--surface-raised)]/85 text-center">
+          <span className="block font-display text-[26px] font-medium leading-none tabular-nums text-[var(--ink-strong)]">{shown}</span>
           {caption && <span className="block ar-micro text-[var(--muted)] mt-1">{caption}</span>}
         </span>
       </figcaption>

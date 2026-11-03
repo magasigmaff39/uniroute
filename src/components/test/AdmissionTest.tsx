@@ -429,7 +429,7 @@ const UniversityPicker: React.FC<{ draft: ApplicantProfile; set: (patch: Patch) 
               onClick={() => toggle(u.id)}
               className={`flex items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 ${
                 on
-                  ? 'border-[var(--brand)] shadow-[0_0_0_1px_var(--brand),0_14px_30px_-20px_rgb(36_89_236/0.55)]'
+                  ? 'border-[var(--brand)] shadow-[0_0_0_1px_var(--brand),0_14px_30px_-22px_rgb(11_14_22/0.35)]'
                   : 'border-[var(--line)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-subtle)]'
               }`}
             >

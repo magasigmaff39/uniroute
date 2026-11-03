@@ -25,10 +25,9 @@ export const TestAnalyzing: React.FC<{ profile: ApplicantProfile }> = ({ profile
   const points = useMemo(() => buildPoints(profile, pool, sectors), [profile, pool, sectors]);
   return (
     <div className="min-h-[60vh] flex items-center justify-center py-4 sm:py-8">
-      <div className="dark relative isolate w-full max-w-md rounded-3xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] overflow-hidden animate-scaleIn shadow-[0_30px_80px_-40px_rgb(36_89_236/0.6)]" role="status" aria-live="polite" style={{ ['--radar-period' as string]: '3s' }}>
+      <div className="dark relative isolate w-full max-w-md rounded-3xl border border-[var(--line)] bg-[var(--bg)] text-[var(--ink)] overflow-hidden animate-scaleIn shadow-[0_30px_80px_-44px_rgb(11_14_22/0.7)]" role="status" aria-live="polite" style={{ ['--radar-period' as string]: '3s' }}>
         <div className="ar-sky" aria-hidden />
-        <div className="ar-stars" aria-hidden />
-        <div className="relative p-3 sm:p-4">
+        <div className="relative p-6 sm:p-8">
           <ChanceRadar points={points} sectors={sectors} sweep ariaLabel={t('radar.own.aria')} className="!bg-transparent" />
         </div>
         <div className="relative px-6 pb-6 text-center">

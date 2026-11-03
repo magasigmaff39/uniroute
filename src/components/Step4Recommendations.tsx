@@ -274,7 +274,7 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
             <div
               key={uni.id}
               className={`ar-card overflow-hidden flex flex-col justify-between min-w-0 ${isExpanded ? 'lg:col-span-2' : ''}
-                ${isCompared ? '!border-[var(--brand)] shadow-[0_0_0_1px_var(--brand),0_18px_40px_-24px_rgb(36_89_236/0.55)]' : ''}`}
+                ${isCompared ? '!border-[var(--brand)] shadow-[0_0_0_1px_var(--brand),0_18px_40px_-26px_rgb(11_14_22/0.35)]' : ''}`}
             >
               <div className="p-5 sm:p-6 space-y-4">
 
