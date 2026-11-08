@@ -25,8 +25,9 @@ const usd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 /** «Гранты»: for each university — is there full funding, a rough grant range and the cost against the budget. */
 export const GrantsSection: React.FC<GrantsSectionProps> = ({ profile, completeness, documents, portfolioCount, universities, ownList, onNavigate, onAddUniversity }) => {
   const { t, tx } = useI18n();
+  // Funding is estimated only where UniRoute knows the university (the open world list has no data on it).
   const rows = useMemo(
-    () => universities.map((uni) => ({ uni, a: analyzeUniversity(profile, uni, { sources: completeness.sources, documents, portfolioCount }) })),
+    () => universities.filter((u) => u.dataLevel !== 'world').map((uni) => ({ uni, a: analyzeUniversity(profile, uni, { sources: completeness.sources, documents, portfolioCount }) })),
     [profile, universities, completeness.sources, documents, portfolioCount],
   );
   const withGrant = rows.filter((r) => r.uni.hasFullGrantOrScholarship).length;

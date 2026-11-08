@@ -1,6 +1,6 @@
 // /api/universities — searchable knowledge base + per-university news/social analysis + chance estimates.
 import { Router } from 'express';
-import { asyncHandler, notFound } from '../utils/errors.js';
+import { asyncHandler, badRequest, notFound } from '../utils/errors.js';
 import { requireObject } from '../utils/validate.js';
 import { aiLimiter } from '../middleware/rateLimit.js';
 import { UNIVERSITY_DATABASE, UNIVERSITY_BY_ID, UNIVERSITY_COUNTS } from '../../shared/data/universities/index.js';
@@ -9,6 +9,7 @@ import { estimateWithProjections, estimateForAll } from '../../shared/logic/chan
 import { analyzeUniversityNews, analyzeUniversitySocial } from '../services/ai.service.js';
 import { getUniversityNews } from '../services/news.service.js';
 import { getSocialSignals } from '../services/social.service.js';
+import { searchWorld } from '../services/world.service.js';
 
 export const universitiesRouter = Router();
 
@@ -73,6 +74,20 @@ universitiesRouter.get('/meta/knowledge', (_req, res) => {
 });
 
 universitiesRouter.get('/meta/counts', (_req, res) => res.json(UNIVERSITY_COUNTS));
+
+/**
+ * Any university of the world: search in the open list (name or official domain, optional ISO country code).
+ * Declared before `/:id` so the id route does not take «world» for a university id.
+ */
+universitiesRouter.get(
+  '/world/search',
+  asyncHandler(async (req, res) => {
+    const q = String(req.query.q || '').slice(0, 120);
+    const country = String(req.query.country || '').slice(0, 60);
+    if (q.trim().length < 2 && !country) throw badRequest('Введите хотя бы 2 буквы названия', 'QUERY_TOO_SHORT');
+    res.json({ ...(await searchWorld({ q, country, limit: Number(req.query.limit) || 20 })), source: 'hipo' });
+  }),
+);
 
 /** Chance estimates for the whole base (or a subset) given a profile in the body. */
 universitiesRouter.post(

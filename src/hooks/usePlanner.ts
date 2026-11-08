@@ -1,16 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CustomDeadline, EssayDraft, LanguagePlan, LearningAgreementRow, NewsPrefs, OutreachContact, PlannerState, WritingKind } from '../types';
+import type { CustomDeadline, EssayDraft, LanguagePlan, LearningAgreementRow, NewsPrefs, OutreachContact, PlannerState, RouteState, WritingKind } from '../types';
 import { plannerApi } from '../lib/api';
 import { OLYMPIAD_BY_ID } from '../../shared/data/olympiads.js';
 import { PROGRAM_BY_ID } from '../../shared/data/programs.js';
 import { GRADUATE_SCHOLARSHIPS } from '../../shared/data/graduate.js';
 
 const EMPTY_PREFS: NewsPrefs = { saved: [], hidden: [], tagWeights: {} };
-const EMPTY: PlannerState = { favoriteOlympiadIds: [], deadlineDone: {}, customDeadlines: [], essay: null, favoriteProgramIds: [], outreach: [], newsPrefs: EMPTY_PREFS, learningAgreement: [], drafts: {}, languagePlan: null };
+const EMPTY: PlannerState = { favoriteOlympiadIds: [], deadlineDone: {}, customDeadlines: [], essay: null, favoriteProgramIds: [], outreach: [], newsPrefs: EMPTY_PREFS, learningAgreement: [], drafts: {}, languagePlan: null, route: {} };
 const storageKey = (userId: string) => `admitroute_planner_${userId}`;
 const SCHOLARSHIP_IDS = new Set(GRADUATE_SCHOLARSHIPS.map((s) => s.id));
 const uid = (prefix: string) => `${prefix}_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 const prefsOf = (p: PlannerState): NewsPrefs => p.newsPrefs || EMPTY_PREFS;
+const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+const objectOr = <T,>(v: unknown, fallback: T): T => (v && typeof v === 'object' && !Array.isArray(v) ? (v as T) : fallback);
+
+/** «Мой путь» as stored: anything missing or malformed becomes empty, so the page never breaks on old data. */
+function normalizeRoute(input: unknown): RouteState {
+  const r = objectOr<Partial<RouteState>>(input, {});
+  return {
+    step: typeof r.step === 'string' ? r.step : undefined,
+    countries: strings(r.countries),
+    primaryId: typeof r.primaryId === 'string' ? r.primaryId : null,
+    backupIds: strings(r.backupIds),
+    applications: objectOr(r.applications, {}),
+    answers: Array.isArray(r.answers) ? r.answers.filter((a) => a && typeof a === 'object' && typeof a.answer === 'string') : [],
+    history: Array.isArray(r.history) ? r.history.filter((h) => h && typeof h === 'object' && typeof h.decision === 'string') : [],
+    notes: objectOr(r.notes, {}),
+    practice: objectOr(r.practice, {}),
+  };
+}
 
 /** Interest in a tag moves by `delta` per signal, within ±10. */
 function shiftTags(weights: Record<string, number>, tags: string[], delta: number) {
@@ -33,6 +51,7 @@ function normalize(p: Partial<PlannerState> | null | undefined): PlannerState {
     learningAgreement: Array.isArray(p?.learningAgreement) ? p!.learningAgreement : [],
     drafts: p?.drafts && typeof p.drafts === 'object' ? p.drafts : {},
     languagePlan: p?.languagePlan && typeof p.languagePlan === 'object' ? p.languagePlan : null,
+    route: normalizeRoute(p?.route),
   };
 }
 
@@ -65,6 +84,8 @@ export interface Planner {
   setLearningAgreement: (rows: LearningAgreementRow[]) => void;
   saveDraft: (kind: WritingKind, text: string) => void;
   setLanguagePlan: (plan: LanguagePlan | null) => void;
+  /** «Мой путь»: decisions, applications, answers of the admissions offices, notes. */
+  updateRoute: (fn: (route: RouteState) => RouteState) => void;
 }
 
 /**
@@ -204,6 +225,7 @@ export function usePlanner(userId: string | undefined): Planner {
   const setLearningAgreement = useCallback((rows: LearningAgreementRow[]) => update((p) => ({ ...p, learningAgreement: rows })), [update]);
   const saveDraft = useCallback((kind: WritingKind, text: string) => update((p) => ({ ...p, drafts: { ...(p.drafts || {}), [kind]: text } })), [update]);
   const setLanguagePlan = useCallback((plan: LanguagePlan | null) => update((p) => ({ ...p, languagePlan: plan })), [update]);
+  const updateRoute = useCallback((fn: (route: RouteState) => RouteState) => update((p) => ({ ...p, route: fn(p.route || {}) })), [update]);
 
-  return { planner, toggleFavorite, setDeadlineDone, addCustomDeadline, removeCustomDeadline, saveEssay, toggleProgram, saveOutreach, removeOutreach, saveNews, hideNews, likeTags, setLearningAgreement, saveDraft, setLanguagePlan };
+  return { planner, toggleFavorite, setDeadlineDone, addCustomDeadline, removeCustomDeadline, saveEssay, toggleProgram, saveOutreach, removeOutreach, saveNews, hideNews, likeTags, setLearningAgreement, saveDraft, setLanguagePlan, updateRoute };
 }

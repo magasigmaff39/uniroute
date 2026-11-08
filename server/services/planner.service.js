@@ -17,6 +17,69 @@ const DEADLINE_KINDS = ['application', 'documents', 'scholarship', 'exam', 'olym
 const str = (v, max) => String(v ?? '').slice(0, max);
 const isoDate = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
 
+// «Мой путь»: the route decisions, applications, answers of the admissions offices and notes.
+const ROUTE_STEPS = ['specialized_school', 'stay_school', 'college', 'university', 'university_short', 'foundation', 'work_then_study', 'master', 'phd', 'mba'];
+const ROUTE_DECISIONS = ['step', 'where', 'funding', 'major', 'primary'];
+const APPLICATION_STATUSES = ['planning', 'preparing', 'submitted', 'verified', 'exam', 'waiting', 'accepted', 'waitlist', 'rejected', 'enrolled'];
+const CHANNELS = ['online', 'in_person', 'email', 'post', 'unknown'];
+const ANSWER_SOURCES = ['phone', 'visit', 'website', 'instagram', 'email', 'chat', 'other'];
+const ids = (v, max, cap) => (Array.isArray(v) ? [...new Set(v.map((x) => str(x, max)).filter(Boolean))].slice(0, cap) : []);
+
+function sanitizeRoute(input) {
+  const r = input && typeof input === 'object' ? input : {};
+  const applications = {};
+  for (const [id, a] of Object.entries(r.applications && typeof r.applications === 'object' ? r.applications : {}).slice(0, 60)) {
+    if (!a || typeof a !== 'object') continue;
+    applications[str(id, 80)] = {
+      status: APPLICATION_STATUSES.includes(a.status) ? a.status : 'planning',
+      channel: CHANNELS.includes(a.channel) ? a.channel : 'unknown',
+      nextDate: isoDate(a.nextDate),
+      nextLabel: str(a.nextLabel, 120),
+      note: str(a.note, 2000),
+      updatedAt: str(a.updatedAt, 40) || nowIso(),
+    };
+  }
+  const answers = (Array.isArray(r.answers) ? r.answers : []).slice(0, 300).flatMap((a) => {
+    const answer = str(a?.answer, 1000).trim();
+    const topic = str(a?.topic, 160).trim();
+    if (!answer || !topic) return [];
+    return [
+      {
+        id: str(a.id, 60) || `ans_${Math.random().toString(36).slice(2, 10)}`,
+        universityId: a.universityId ? str(a.universityId, 80) : null,
+        topic,
+        answer,
+        source: ANSWER_SOURCES.includes(a.source) ? a.source : 'other',
+        who: str(a.who, 120),
+        date: isoDate(a.date) || nowIso().slice(0, 10),
+        written: Boolean(a.written),
+        createdAt: str(a.createdAt, 40) || nowIso(),
+      },
+    ];
+  });
+  const history = (Array.isArray(r.history) ? r.history : []).slice(0, 100).flatMap((h) =>
+    ROUTE_DECISIONS.includes(h?.decision) ? [{ id: str(h.id, 60) || `rc_${Math.random().toString(36).slice(2, 10)}`, decision: h.decision, from: str(h.from, 400), to: str(h.to, 400), at: str(h.at, 40) || nowIso() }] : [],
+  );
+  const notes = {};
+  for (const [k, v] of Object.entries(r.notes && typeof r.notes === 'object' ? r.notes : {}).slice(0, 60)) if (typeof v === 'string' && v.trim()) notes[str(k, 80)] = str(v, 5000);
+  const practice = {};
+  for (const [k, list] of Object.entries(r.practice && typeof r.practice === 'object' ? r.practice : {}).slice(0, 40)) {
+    const attempts = (Array.isArray(list) ? list : []).slice(0, 30).flatMap((a) => (isoDate(a?.date) ? [{ date: isoDate(a.date), ...(a.score ? { score: str(a.score, 40) } : {}) }] : []));
+    if (attempts.length) practice[str(k, 60)] = attempts;
+  }
+  return {
+    step: ROUTE_STEPS.includes(r.step) ? r.step : undefined,
+    countries: ids(r.countries, 60, 30),
+    primaryId: r.primaryId ? str(r.primaryId, 80) : null,
+    backupIds: ids(r.backupIds, 80, 10),
+    applications,
+    answers,
+    history,
+    notes,
+    practice,
+  };
+}
+
 /** Keeps only the known shape so the document cannot grow with arbitrary data. */
 function sanitize(input = {}) {
   const favorites = Array.isArray(input.favoriteOlympiadIds) ? [...new Set(input.favoriteOlympiadIds.map((x) => str(x, 80)).filter((id) => OLYMPIAD_BY_ID.has(id)))].slice(0, 100) : [];
@@ -87,7 +150,7 @@ function sanitize(input = {}) {
       }
     : null;
 
-  return { favoriteOlympiadIds: favorites, deadlineDone: done, customDeadlines: custom, essay, favoriteProgramIds, outreach, newsPrefs, learningAgreement, drafts, languagePlan };
+  return { favoriteOlympiadIds: favorites, deadlineDone: done, customDeadlines: custom, essay, favoriteProgramIds, outreach, newsPrefs, learningAgreement, drafts, languagePlan, route: sanitizeRoute(input.route) };
 }
 
 export async function getPlanner(userId) {

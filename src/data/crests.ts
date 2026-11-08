@@ -16,6 +16,13 @@ const DOMAIN_OVERRIDES: Record<string, string> = {
   utokyo: 'www.u-tokyo.ac.jp',
   tsinghua: 'www.tsinghua.edu.cn',
   kaist: 'www.kaist.ac.kr',
+  // English sites on a subdomain without an emblem (checked November 2026): the main domain has it.
+  pku: 'www.pku.edu.cn',
+  xjtu: 'www.xjtu.edu.cn',
+  bit: 'www.bit.edu.cn',
+  nankai: 'www.nankai.edu.cn',
+  inha: 'www.inha.ac.kr',
+  cau: 'www.cau.ac.kr',
 };
 
 export function crestDomain(uni: Pick<University, 'id' | 'links' | 'officialPortalUrl'>): string {

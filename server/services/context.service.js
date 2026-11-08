@@ -70,7 +70,10 @@ export function describeProfile(profile) {
         .map((id) => {
           const plan = p.universityPlans?.[id];
           const extra = [plan?.program, plan?.year].filter(Boolean).join(', ');
-          return `${UNIVERSITY_BY_ID.get(id)?.name || id}${extra ? ` (${extra})` : ''}`;
+          // Universities of the open world list live in the profile itself (only the name and country are known).
+          const world = (p.customUniversities || []).find((c) => c.id === id);
+          const name = UNIVERSITY_BY_ID.get(id)?.name || (world ? `${world.name}, ${world.country} (вне базы UniRoute)` : id);
+          return `${name}${extra ? ` (${extra})` : ''}`;
         })
         .join('; ')}.`,
     );

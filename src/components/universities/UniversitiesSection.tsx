@@ -21,7 +21,9 @@ interface UniversitiesSectionProps {
 
 /** «Университеты»: the applicant's list, the system's picks and the comparison — one page, three tabs. */
 export const UniversitiesSection: React.FC<UniversitiesSectionProps> = ({ profile, myUniversities, tab, onTabChange, pick, compare, onAdd, onRemove, onNavigate }) => {
-  const { t } = useI18n();
+  const { t, tx } = useI18n();
+  // Universities outside the base (open world list) have nothing to compare, so the comparison counts the others.
+  const comparable = myUniversities.filter((u) => u.dataLevel !== 'world').length;
   return (
     <div className="space-y-5 py-2 sm:py-4">
       <SectionHeader kicker={t('nav.section.universities')} title={t('unis.title')} subtitle={t('unis.subtitle')} />
@@ -32,7 +34,7 @@ export const UniversitiesSection: React.FC<UniversitiesSectionProps> = ({ profil
           { id: 'list', label: t('unis.tab.list', { n: myUniversities.length }) },
           { id: 'pick', label: t('universities.tab.pick') },
           // The comparison always holds exactly the selected universities.
-          { id: 'compare', label: myUniversities.length ? `${t('universities.tab.compare')} (${myUniversities.length})` : t('universities.tab.compare') },
+          { id: 'compare', label: comparable ? `${t('universities.tab.compare')} (${comparable})` : t('universities.tab.compare') },
         ]}
       />
 
@@ -46,10 +48,15 @@ export const UniversitiesSection: React.FC<UniversitiesSectionProps> = ({ profil
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{u.name}</p>
                   <p className="text-xs text-slate-500 dark:text-zinc-400 truncate mt-0.5">
-                    {u.flag} {u.country}
+                    {u.flag} {tx(u.country)}
                     {plan?.program || plan?.year ? ` · ${[plan.program, plan.year].filter(Boolean).join(' · ')}` : ''}
                   </p>
                 </div>
+                {u.dataLevel === 'world' && (
+                  <span className="ar-badge shrink-0" title={t('uni.world.note')}>
+                    {t('uni.world.badge')}
+                  </span>
+                )}
                 <button type="button" onClick={() => onRemove(u.id)} aria-label={t('uni.remove')} title={t('uni.remove')} className="ar-btn ar-btn-icon shrink-0 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-300">
                   <Trash2 className="w-4 h-4" />
                 </button>
@@ -61,9 +68,9 @@ export const UniversitiesSection: React.FC<UniversitiesSectionProps> = ({ profil
             <button type="button" onClick={onAdd} className="ar-btn ar-btn-primary">
               <Plus className="w-4 h-4" /> {t('uni.add.title')}
             </button>
-            {myUniversities.length > 0 && (
+            {comparable > 0 && (
               <button type="button" onClick={() => onTabChange('compare')} className="ar-btn ar-btn-secondary">
-                <GitCompare className="w-4 h-4" /> {t('unis.toCompare', { n: myUniversities.length })}
+                <GitCompare className="w-4 h-4" /> {t('unis.toCompare', { n: comparable })}
               </button>
             )}
             {myUniversities.length > 0 && (

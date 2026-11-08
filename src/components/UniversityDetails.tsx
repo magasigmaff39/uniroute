@@ -9,6 +9,8 @@ import { estimateWithProjections } from '../../shared/logic/chance.js';
 import { universitiesApi, aiApi, ApiError, type NewsAnalysis, type SocialAnalysis } from '../lib/api';
 import { useI18n } from '../i18n/I18nContext';
 import { ChanceScale } from './radar/parts';
+import { freshness } from '../utils/route';
+import { formatDate } from './planner/ui';
 
 interface UniversityDetailsProps {
   uni: University;
@@ -87,6 +89,7 @@ export const UniversityDetails: React.FC<UniversityDetailsProps> = ({ uni, profi
   const [translating, setTranslating] = useState(false);
 
   const estimate = useMemo(() => estimateWithProjections(profile, uni), [profile, uni]);
+  const fresh = useMemo(() => freshness(uni), [uni]);
 
   const describeError = (e: unknown) => (e instanceof ApiError ? (e.code === 'NETWORK' ? t('common.backendOffline') : e.message) : t('common.error'));
 
@@ -200,6 +203,19 @@ export const UniversityDetails: React.FC<UniversityDetailsProps> = ({ uni, profi
               );
             })}
         </div>
+      )}
+
+      {/* How fresh the record is: when the links were checked, whether the figures are estimates, an old date */}
+      {(fresh.verifiedAt || uni.dataLevel === 'basic' || fresh.deadlinePassed) && (
+        <ul className="space-y-1 text-xs text-slate-500 dark:text-zinc-400" aria-label={t('uni.freshness')}>
+          {fresh.verifiedAt && <li>{t('route.check.verified', { date: formatDate(`${fresh.verifiedAt}-01`, lang, { month: 'long', year: 'numeric' }) })}</li>}
+          {uni.dataLevel === 'basic' && <li>{t('route.check.basic')}</li>}
+          {fresh.deadlinePassed && (
+            <li className="flex items-start gap-1.5 text-amber-800 dark:text-amber-200">
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-px" /> {t('route.check.oldDeadline', { date: uni.regularDeadline })}
+            </li>
+          )}
+        </ul>
       )}
 
       {/* Chance + safety + test policy */}

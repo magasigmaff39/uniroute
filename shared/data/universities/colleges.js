@@ -42,10 +42,10 @@ export const COLLEGES_DATABASE = [
     requiredDocuments: ['аттестат об окончании 9 или 11 классов (подлинник)', 'свидетельство о рождении/удостоверение личности', 'медицинская справка формы 075-у + флюорография', 'фотографии 3х4 (4 шт.)'],
     earlyDeadline: '25 июня 2027 (старт приёма документов через eGov/колледж)',
     regularDeadline: '18 августа 2027 (завершение конкурса аттестатов)',
-    officialPortalUrl: 'https://college.astanait.edu.kz',
+    officialPortalUrl: 'https://astanait.edu.kz/',
     links: {
-      website: 'https://college.astanait.edu.kz',
-      admissions: 'https://college.astanait.edu.kz/admissions',
+      website: 'https://astanait.edu.kz/',
+      admissions: 'https://astanait.edu.kz/',
       instagram: 'https://www.instagram.com/aitucollege/',
       telegram: 'https://t.me/aitucollege',
     },
@@ -118,7 +118,7 @@ export const COLLEGES_DATABASE = [
     officialPortalUrl: 'https://kbtu.edu.kz',
     links: {
       website: 'https://kbtu.edu.kz',
-      admissions: 'https://kbtu.edu.kz/ru/admissions-college',
+      admissions: 'https://kbtu.edu.kz/',
       instagram: 'https://www.instagram.com/kbtu_official/',
     },
     campus: {
@@ -190,7 +190,7 @@ export const COLLEGES_DATABASE = [
     officialPortalUrl: 'https://almau.edu.kz',
     links: {
       website: 'https://almau.edu.kz',
-      admissions: 'https://almau.edu.kz/college-admissions',
+      admissions: 'https://almau.edu.kz/',
       instagram: 'https://www.instagram.com/almau_college/',
     },
     campus: {
@@ -334,7 +334,7 @@ export const COLLEGES_DATABASE = [
     officialPortalUrl: 'https://www.georgebrown.ca',
     links: {
       website: 'https://www.georgebrown.ca',
-      admissions: 'https://www.georgebrown.ca/international/admissions',
+      admissions: 'https://www.georgebrown.ca/international',
     },
     campus: {
       neighborhoodSafety: 9,

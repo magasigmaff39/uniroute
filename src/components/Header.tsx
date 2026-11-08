@@ -62,6 +62,7 @@ const SIDEBAR_ID = 'app-sidebar';
 
 const SECTION_ICONS: Record<AppSection, LucideIcon> = {
   home: House,
+  route: Route,
   profile: UserRound,
   portfolio: Briefcase,
   universities: GraduationCap,
@@ -263,9 +264,9 @@ const TabBar: React.FC<{ section?: AppSection; onNavigate?: (target: NavTarget) 
   const { t } = useI18n();
   const tab = 'relative w-full flex flex-col items-center justify-center gap-1 h-16 text-[11px] font-medium transition-colors';
   const tone = (on: boolean) => (on ? 'text-[var(--ink-strong)]' : 'text-[var(--muted)] hover:text-[var(--ink-strong)]');
-  // Home, the goal's own hub, dates and tasks — the four places people return to most.
+  // Home, the route, the goal's own hub and dates — the four places people return to most (tasks are one tap away in the route).
   const hub = goalConfig(goal).hub.section;
-  const items: AppSection[] = ['home', hub === 'home' ? 'universities' : hub, 'deadlines', 'tasks'];
+  const items: AppSection[] = ['home', 'route', hub === 'home' ? 'universities' : hub, 'deadlines'];
   return (
     <nav aria-label={t('nav.menu')} className="ar-tabbar lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)]">
       <ul className="flex items-stretch max-w-lg mx-auto px-1">

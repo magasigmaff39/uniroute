@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight, Check, GraduationCap, HandCoins, Gauge, CalendarClock, ListChecks, PenLine, Briefcase, Trophy, Lock, ClipboardList, ChartLine, GitCompare, Plus, Filter, FileText, BadgeCheck, Languages, Plane, BookOpenCheck, FolderOpen, Newspaper, UsersRound, UserRound } from 'lucide-react';
+import { ArrowRight, Check, Route, GraduationCap, HandCoins, Gauge, CalendarClock, ListChecks, PenLine, Briefcase, Trophy, Lock, ClipboardList, ChartLine, GitCompare, Plus, Filter, FileText, BadgeCheck, Languages, Plane, BookOpenCheck, FolderOpen, Newspaper, UsersRound, UserRound } from 'lucide-react';
 import type { AppSection, ApplicantProfile, DeadlineItem, DiagnosticResult, EssayDraft, NavTarget, StudyGoal, University, UserRole, UserTask } from '../../types';
 import { GoalPicker } from '../goal/GoalPicker';
 import { goalConfig } from '../../utils/goals';
@@ -33,6 +33,7 @@ interface HomeSectionProps {
 }
 
 const HUB_ICONS: Partial<Record<AppSection, React.FC<{ className?: string }>>> = {
+  route: Route,
   languages: Languages,
   programs: Plane,
   graduate: BookOpenCheck,
@@ -172,11 +173,11 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, complet
 
   // Before the test: what the cabinet will open (every tile leads to the test).
   const locked: { icon: IconType; key: string; target: NavTarget }[] = [
+    { icon: Route, key: 'home.locked.route', target: { section: 'route' } },
     { icon: GraduationCap, key: 'home.locked.universities', target: { section: 'universities' } },
     { icon: ChartLine, key: 'home.locked.analysis', target: { section: 'analysis' } },
     { icon: CalendarClock, key: 'home.locked.deadlines', target: { section: 'deadlines' } },
     { icon: ListChecks, key: 'home.locked.tasks', target: { section: 'tasks' } },
-    { icon: Trophy, key: 'home.locked.olympiads', target: { section: 'olympiads' } },
     { icon: Briefcase, key: 'home.locked.portfolio', target: { section: 'portfolio' } },
   ];
 
@@ -325,8 +326,13 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, complet
           <section className="ar-card p-5 sm:p-6 animate-fadeIn">
             <div className="flex items-center justify-between gap-3 mb-5">
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">{t('home.path')}</h2>
-              <span className="font-mono text-xs text-slate-500 dark:text-zinc-400 tabular-nums">
-                {doneSteps} / {path.length}
+              <span className="flex items-center gap-3">
+                <span className="font-mono text-xs text-slate-500 dark:text-zinc-400 tabular-nums">
+                  {doneSteps} / {path.length}
+                </span>
+                <button type="button" onClick={() => onNavigate({ section: 'route' })} className="ar-link text-[13px] min-h-8">
+                  {t('home.path.open')} <ArrowRight className="w-3.5 h-3.5" />
+                </button>
               </span>
             </div>
             <ol className="relative grid grid-cols-1 sm:grid-cols-4 sm:gap-3">

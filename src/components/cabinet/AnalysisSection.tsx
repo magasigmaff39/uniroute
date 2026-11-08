@@ -36,10 +36,12 @@ const DOC_TITLE = Object.fromEntries(DOCUMENT_CHECKLIST.map((d) => [d.kind, d.ti
 /** «Анализ поступления»: the applicant's own list of universities, each analysed against the single profile. */
 export const AnalysisSection: React.FC<AnalysisSectionProps> = (props) => {
   const { profile, effectiveProfile, completeness, portfolioCount, documents, docs, universities, tab, onTabChange, readiness, plan, nextAction, onNavigate, onAddUniversity, onRemoveUniversity, onCompare, onOpenTasks, onOpenDeadlines } = props;
-  const { t } = useI18n();
+  const { t, tx } = useI18n();
 
+  // Universities of the open world list have no thresholds to analyse: they are listed apart, without a chance.
+  const outside = useMemo(() => universities.filter((u) => u.dataLevel === 'world'), [universities]);
   const rows = useMemo(
-    () => universities.map((uni) => ({ uni, a: analyzeUniversity(effectiveProfile, uni, { sources: completeness.sources, documents, portfolioCount }) })),
+    () => universities.filter((u) => u.dataLevel !== 'world').map((uni) => ({ uni, a: analyzeUniversity(effectiveProfile, uni, { sources: completeness.sources, documents, portfolioCount }) })),
     [universities, effectiveProfile, completeness.sources, documents, portfolioCount],
   );
 
@@ -80,17 +82,46 @@ export const AnalysisSection: React.FC<AnalysisSectionProps> = (props) => {
             <button type="button" onClick={onAddUniversity} className="ar-btn ar-btn-primary">
               <Plus className="w-4 h-4" /> {t('uni.add.title')}
             </button>
-            {universities.length >= 2 && (
-              <button type="button" onClick={() => onCompare(universities.map((u) => u.id))} className="ar-btn ar-btn-secondary">
+            {rows.length >= 2 && (
+              <button type="button" onClick={() => onCompare(rows.map((r) => r.uni.id))} className="ar-btn ar-btn-secondary">
                 <GitCompare className="w-4 h-4" /> {t('analysis.compare')}
               </button>
             )}
           </div>
 
-          {rows.length === 0 ? (
+          {rows.length === 0 && outside.length === 0 ? (
             <EmptyState icon={<Plus className="w-5 h-5" />} title={t('analysis.list.empty')} text={t('analysis.list.emptyText')} />
           ) : (
             rows.map(({ uni, a }) => <UniversityCard key={uni.id} uni={uni} a={a} plan={profile.universityPlans?.[uni.id]} onRemove={() => onRemoveUniversity(uni.id)} onNavigate={onNavigate} />)
+          )}
+
+          {outside.length > 0 && (
+            <section className="ar-card p-4 sm:p-5">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{t('uni.world.outsideTitle', { n: outside.length })}</h3>
+              <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1 leading-relaxed">{t('uni.world.outsideText')}</p>
+              <ul className="mt-3 divide-y divide-[var(--line)] border-y border-[var(--line)]">
+                {outside.map((u) => (
+                  <li key={u.id} className="flex items-center gap-3 py-2.5">
+                    <UniversityCrest uni={u} size={32} rounded="rounded-lg" />
+                    <span className="flex-1 min-w-0">
+                      <span className="block text-sm font-medium text-slate-900 dark:text-white truncate">{u.name}</span>
+                      <span className="block text-xs text-slate-500 dark:text-zinc-400 truncate">
+                        {u.flag} {tx(u.country)}
+                      </span>
+                    </span>
+                    <a href={u.links?.website || u.officialPortalUrl} target="_blank" rel="noreferrer" aria-label={t('uni.world.site')} title={t('uni.world.site')} className="ar-btn ar-btn-icon shrink-0">
+                      <ExternalLink className="w-4 h-4" />
+                    </a>
+                    <button type="button" onClick={() => onRemoveUniversity(u.id)} aria-label={t('uni.remove')} title={t('uni.remove')} className="ar-btn ar-btn-icon shrink-0 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/10 dark:hover:text-rose-300">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" onClick={() => onNavigate({ section: 'route', sub: 'applications' })} className="ar-link text-xs mt-3 min-h-8">
+                {t('uni.world.track')} <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </section>
           )}
 
           <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed flex items-start gap-1.5">

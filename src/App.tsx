@@ -40,9 +40,10 @@ import type {
   University,
   UploadedDocument,
   UserRole,
+  WorldUniversity,
 } from './types';
 import { PRESET_PERSONAS } from './data/presets';
-import { UNIVERSITY_BY_ID } from './data/universities';
+import { UNIVERSITY_BY_ID, isWorld, registerWorldUniversities } from './data/universities';
 import { runDiagnostic, matchUniversities, generateRoadmap, getNextAction } from './utils/engine';
 import { mergePortfolio, nextStep, profileCompleteness, withAnswers } from './utils/profileInsights';
 
@@ -77,6 +78,7 @@ const ProgramsSection = lazyNamed(() => import('./components/programs/ProgramsSe
 const GraduateSection = lazyNamed(() => import('./components/graduate/GraduateSection'), 'GraduateSection');
 const FamilySection = lazyNamed(() => import('./components/family/FamilySection'), 'FamilySection');
 const SharedView = lazyNamed(() => import('./components/family/SharedView'), 'SharedView');
+const RouteSection = lazyNamed(() => import('./components/route/RouteSection'), 'RouteSection');
 
 const DEFAULT_PROFILE: ApplicantProfile = PRESET_PERSONAS[0].profile;
 
@@ -191,6 +193,9 @@ export function App() {
       return DEFAULT_PROFILE;
     }
   });
+  // Universities of the open world list the applicant added become resolvable by id before anything below
+  // (or any screen) reads the list. Idempotent and cheap, so it simply runs on every render.
+  registerWorldUniversities(profile.customUniversities);
 
   // Navigation. Every session (including the first one after registration) starts on «Главная».
   const [section, setSection] = useState<AppSection>('home');
@@ -317,9 +322,13 @@ export function App() {
   const next = nextStep(profile, completeness, docsProgress?.percent ?? null);
   const myUniversities = useMemo(
     () => (profile.targetUniversityIds || []).map((id) => UNIVERSITY_BY_ID.get(id)).filter((u): u is University => Boolean(u)),
-    [profile.targetUniversityIds],
+    // customUniversities: a university of the world list becomes resolvable in the same render it is added
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [profile.targetUniversityIds, profile.customUniversities],
   );
-  const grantUniversities = myUniversities.length ? myUniversities : matchedUniversities.slice(0, 6);
+  // Grants are estimated only where UniRoute knows the university (the world list has no data on funding).
+  const knownUniversities = useMemo(() => myUniversities.filter((u) => !isWorld(u)), [myUniversities]);
+  const grantUniversities = knownUniversities.length ? knownUniversities : matchedUniversities.slice(0, 6);
   // Every tracked date (home page widget) and the menu hints: deadlines within two weeks and tasks still open.
   const deadlineItems = useMemo(
     () => (currentUser ? buildDeadlines({ profile: effectiveProfile, universities: myUniversities, planner: planner.planner }) : []),
@@ -369,7 +378,7 @@ export function App() {
     setSection(target.section);
     setFlow(target.section === 'profile' ? target.flow ?? null : null);
     setFocusBlock(target.block);
-    setSubTab(['languages', 'programs', 'graduate', 'family'].includes(target.section) ? target.sub : undefined);
+    setSubTab(['languages', 'programs', 'graduate', 'family', 'route'].includes(target.section) ? target.sub : undefined);
     if (target.section === 'universities') setUniTab((target.sub as UniTab) || 'list');
     if (target.section === 'analysis') {
       setAnalysisTab(target.sub === 'readiness' || target.sub === 'plan' || target.sub === 'next' ? target.sub : 'universities');
@@ -448,11 +457,24 @@ export function App() {
     });
     notify(t('uni.added', { name: UNIVERSITY_BY_ID.get(id)?.shortName || id }), 'success');
   };
+  /** A university of the open world list: kept in the profile itself (name, country, official site) and put on the list. */
+  const addWorldUniversity = (entry: WorldUniversity, plan: { program?: string; year?: string }) => {
+    const record: WorldUniversity = { id: entry.id, name: entry.name, country: entry.country, countryCode: entry.countryCode, city: entry.city || '', domains: entry.domains.slice(0, 5), web: entry.web };
+    registerWorldUniversities([record]);
+    setProfile((prev) => {
+      const ids = Array.from(new Set([...(prev.targetUniversityIds || []), record.id]));
+      const custom = [...(prev.customUniversities || []).filter((c) => c.id !== record.id), record];
+      return withAnswers(prev, { targetUniversityIds: ids, universityPlans: { ...(prev.universityPlans || {}), [record.id]: plan }, customUniversities: custom }, 'profile');
+    });
+    notify(t('uni.added', { name: record.name }), 'success');
+  };
   const removeUniversity = (id: string) => {
     setProfile((prev) => {
       const plans = { ...(prev.universityPlans || {}) };
       delete plans[id];
-      return withAnswers(prev, { targetUniversityIds: (prev.targetUniversityIds || []).filter((x) => x !== id), universityPlans: plans }, 'profile');
+      const patch: Partial<ApplicantProfile> = { targetUniversityIds: (prev.targetUniversityIds || []).filter((x) => x !== id), universityPlans: plans };
+      if (id.startsWith('w_')) patch.customUniversities = (prev.customUniversities || []).filter((c) => c.id !== id);
+      return withAnswers(prev, patch, 'profile');
     });
     notify(t('uni.removed', { name: UNIVERSITY_BY_ID.get(id)?.shortName || id }), 'info');
   };
@@ -600,6 +622,24 @@ export function App() {
             onOpenEssay={openEssay}
             onPickGoal={pickGoal}
             onRoleChange={setRole}
+          />
+        );
+
+      case 'route':
+        return (
+          <RouteSection
+            profile={profile}
+            effectiveProfile={effectiveProfile}
+            planner={planner}
+            tasks={tasksStore}
+            docsProgress={docsProgress}
+            initialTab={subTab}
+            onSaveProfile={(patch) => saveProfile(patch, 'profile', true)}
+            onPickGoal={pickGoal}
+            onNavigate={navigate}
+            onAddUniversity={() => setIsAddUniOpen(true)}
+            onAddUniversityId={(id) => addUniversity(id, { year: profile.targetYear })}
+            onRemoveUniversity={removeUniversity}
           />
         );
 
@@ -933,7 +973,7 @@ export function App() {
       </div>
 
       <Deferred when={isAddUniOpen}>
-        <AddUniversityDialog open={isAddUniOpen} onClose={() => setIsAddUniOpen(false)} existingIds={profile.targetUniversityIds || []} defaultYear={profile.targetYear} onAdd={addUniversity} />
+        <AddUniversityDialog open={isAddUniOpen} onClose={() => setIsAddUniOpen(false)} existingIds={profile.targetUniversityIds || []} defaultYear={profile.targetYear} onAdd={addUniversity} onAddWorld={addWorldUniversity} />
       </Deferred>
 
       <Deferred when={isEssayModalOpen}>

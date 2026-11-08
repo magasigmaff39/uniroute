@@ -19,14 +19,14 @@ export interface GoalConfig {
 }
 
 export const GOALS: GoalConfig[] = [
-  { id: 'language', icon: Languages, track: 'university', menu: ['home', 'languages', 'programs', 'documents', 'news'], hub: { section: 'languages' }, usesTest: false },
-  { id: 'school', icon: School, track: 'school', menu: ['home', 'profile', 'universities', 'programs', 'olympiads', 'documents', 'news'], hub: { section: 'universities', sub: 'pick' }, usesTest: true },
-  { id: 'college', icon: Wrench, track: 'college', menu: ['home', 'profile', 'universities', 'programs', 'grants', 'documents', 'news'], hub: { section: 'universities', sub: 'pick' }, usesTest: true },
-  { id: 'bachelor', icon: GraduationCap, track: 'university', menu: ['home', 'profile', 'portfolio', 'universities', 'analysis', 'grants', 'documents', 'news'], hub: { section: 'universities', sub: 'pick' }, usesTest: true },
-  { id: 'master', icon: BookOpen, track: 'university', menu: ['home', 'graduate', 'languages', 'programs', 'documents', 'news'], hub: { section: 'graduate' }, usesTest: false },
-  { id: 'phd', icon: Microscope, track: 'university', menu: ['home', 'graduate', 'programs', 'documents', 'news'], hub: { section: 'graduate', sub: 'phd' }, usesTest: false },
-  { id: 'mba', icon: Briefcase, track: 'university', menu: ['home', 'graduate', 'programs', 'documents', 'news'], hub: { section: 'graduate' }, usesTest: false },
-  { id: 'short', icon: Plane, track: 'university', menu: ['home', 'programs', 'languages', 'documents', 'news'], hub: { section: 'programs' }, usesTest: false },
+  { id: 'language', icon: Languages, track: 'university', menu: ['home', 'route', 'languages', 'programs', 'documents', 'news'], hub: { section: 'languages' }, usesTest: false },
+  { id: 'school', icon: School, track: 'school', menu: ['home', 'route', 'profile', 'universities', 'programs', 'olympiads', 'documents', 'news'], hub: { section: 'universities', sub: 'pick' }, usesTest: true },
+  { id: 'college', icon: Wrench, track: 'college', menu: ['home', 'route', 'profile', 'universities', 'programs', 'grants', 'documents', 'news'], hub: { section: 'universities', sub: 'pick' }, usesTest: true },
+  { id: 'bachelor', icon: GraduationCap, track: 'university', menu: ['home', 'route', 'profile', 'portfolio', 'universities', 'analysis', 'grants', 'documents', 'news'], hub: { section: 'universities', sub: 'pick' }, usesTest: true },
+  { id: 'master', icon: BookOpen, track: 'university', menu: ['home', 'route', 'graduate', 'languages', 'programs', 'documents', 'news'], hub: { section: 'graduate' }, usesTest: false },
+  { id: 'phd', icon: Microscope, track: 'university', menu: ['home', 'route', 'graduate', 'programs', 'documents', 'news'], hub: { section: 'graduate', sub: 'phd' }, usesTest: false },
+  { id: 'mba', icon: Briefcase, track: 'university', menu: ['home', 'route', 'graduate', 'programs', 'documents', 'news'], hub: { section: 'graduate' }, usesTest: false },
+  { id: 'short', icon: Plane, track: 'university', menu: ['home', 'route', 'programs', 'languages', 'documents', 'news'], hub: { section: 'programs' }, usesTest: false },
 ];
 
 export const GOAL_BY_ID = new Map(GOALS.map((g) => [g.id, g]));
@@ -38,10 +38,10 @@ export const goalConfig = (goal: StudyGoal | undefined): GoalConfig => GOAL_BY_I
 export const ALWAYS_OPEN: AppSection[] = ['home', 'news', 'settings', 'languages', 'programs', 'graduate', 'family'];
 
 /** Sections that also open without the test when the goal does not use it. */
-export const OPEN_FOR_NON_TEST_GOALS: AppSection[] = ['documents', 'deadlines', 'tasks', 'profile'];
+export const OPEN_FOR_NON_TEST_GOALS: AppSection[] = ['route', 'documents', 'deadlines', 'tasks', 'profile'];
 
 /** Every section that can appear in the menu, in the order of «Другие разделы». */
-export const ALL_SECTIONS: AppSection[] = ['home', 'profile', 'portfolio', 'universities', 'analysis', 'grants', 'graduate', 'languages', 'programs', 'olympiads', 'documents', 'news'];
+export const ALL_SECTIONS: AppSection[] = ['home', 'route', 'profile', 'portfolio', 'universities', 'analysis', 'grants', 'graduate', 'languages', 'programs', 'olympiads', 'documents', 'news'];
 
 /** Preparation tools shown for every goal. */
 export const TOOL_SECTIONS: AppSection[] = ['deadlines', 'tasks', 'family'];

@@ -44,7 +44,7 @@ export const KAZAKHSTAN_UNIVERSITIES = [
     officialPortalUrl: 'https://nu.edu.kz/admissions',
     links: {
       website: 'https://nu.edu.kz',
-      admissions: 'https://apply.nu.edu.kz/en/admissions',
+      admissions: 'https://apply.nu.edu.kz/',
       instagram: 'https://www.instagram.com/nazarbayev_university/',
       tiktok: 'https://www.tiktok.com/@nazarbayev_university',
       youtube: 'https://www.youtube.com/@NazarbayevUniversity',
@@ -121,7 +121,7 @@ export const KAZAKHSTAN_UNIVERSITIES = [
     officialPortalUrl: 'https://astanait.edu.kz',
     links: {
       website: 'https://astanait.edu.kz',
-      admissions: 'https://astanait.edu.kz/ru/admission',
+      admissions: 'https://astanait.edu.kz/',
       instagram: 'https://www.instagram.com/astanaituniversity/',
       tiktok: 'https://www.tiktok.com/@astanaituniversity',
       youtube: 'https://www.youtube.com/@AstanaITUniversity',
@@ -192,7 +192,7 @@ export const KAZAKHSTAN_UNIVERSITIES = [
     officialPortalUrl: 'https://kbtu.edu.kz',
     links: {
       website: 'https://kbtu.edu.kz',
-      admissions: 'https://kbtu.edu.kz/ru/abiturientam',
+      admissions: 'https://kbtu.edu.kz/',
       instagram: 'https://www.instagram.com/kbtu_official/',
       tiktok: 'https://www.tiktok.com/@kbtu_official',
       youtube: 'https://www.youtube.com/@KBTUofficial',
@@ -404,9 +404,9 @@ export const KAZAKHSTAN_UNIVERSITIES = [
     admissionRequirements: ['ЕНТ (пороги: национальный вуз 65+, педагогика 75+)', 'Аттестат', 'Медсправка 075/У'],
     requiredDocuments: ['passport', 'diploma', 'unt', 'photo', 'medical'],
     regularDeadline: '13–20 июля 2027 (грант) / 25 августа (платно)',
-    officialPortalUrl: 'https://www.kaznu.kz',
+    officialPortalUrl: 'https://farabi.university/',
     links: {
-      website: 'https://www.kaznu.kz',
+      website: 'https://farabi.university/',
       admissions: 'https://welcome.kaznu.kz',
       instagram: 'https://www.instagram.com/kaznu_farabi/',
       tiktok: 'https://www.tiktok.com/@kaznu_farabi',
@@ -478,7 +478,7 @@ export const KAZAKHSTAN_UNIVERSITIES = [
     officialPortalUrl: 'https://www.enu.kz',
     links: {
       website: 'https://www.enu.kz',
-      admissions: 'https://www.enu.kz/ru/abiturientu/',
+      admissions: 'https://enu.kz/',
       instagram: 'https://www.instagram.com/enu_kz/',
       tiktok: 'https://www.tiktok.com/@enu_kz',
       youtube: 'https://www.youtube.com/@ENUkz',
@@ -549,7 +549,7 @@ export const KAZAKHSTAN_UNIVERSITIES = [
     officialPortalUrl: 'https://satbayev.university',
     links: {
       website: 'https://satbayev.university',
-      admissions: 'https://satbayev.university/ru/admission',
+      admissions: 'https://satbayev.university/',
       instagram: 'https://www.instagram.com/satbayev_university/',
       tiktok: 'https://www.tiktok.com/@satbayev_university',
       youtube: 'https://www.youtube.com/@SatbayevUniversity',
@@ -620,7 +620,7 @@ export const KAZAKHSTAN_UNIVERSITIES = [
     officialPortalUrl: 'https://kaznmu.edu.kz',
     links: {
       website: 'https://kaznmu.edu.kz',
-      admissions: 'https://kaznmu.edu.kz/rus/abiturientu/',
+      admissions: 'https://kaznmu.edu.kz/',
       instagram: 'https://www.instagram.com/kaznmu_official/',
       tiktok: 'https://www.tiktok.com/@kaznmu_official',
       youtube: 'https://www.youtube.com/@KazNMU',
@@ -832,7 +832,7 @@ export const KAZAKHSTAN_UNIVERSITIES = [
     officialPortalUrl: 'https://almau.edu.kz',
     links: {
       website: 'https://almau.edu.kz',
-      admissions: 'https://almau.edu.kz/abiturient',
+      admissions: 'https://almau.edu.kz/',
       instagram: 'https://www.instagram.com/almau_official/',
       tiktok: 'https://www.tiktok.com/@almau_official',
       youtube: 'https://www.youtube.com/@AlmaUniversity',
@@ -1040,10 +1040,10 @@ export const KAZAKHSTAN_UNIVERSITIES = [
     admissionRequirements: ['ЕНТ (Иностранный язык + История / Всемирная история)', 'Аттестат'],
     requiredDocuments: ['passport', 'diploma', 'unt', 'photo', 'medical'],
     regularDeadline: '13–20 июля 2027 (грант) / 25 августа (платно)',
-    officialPortalUrl: 'https://ablaikhan.kz',
+    officialPortalUrl: 'https://www.ablaikhan.kz/',
     links: {
-      website: 'https://ablaikhan.kz',
-      admissions: 'https://ablaikhan.kz/ru/abiturientu',
+      website: 'https://www.ablaikhan.kz/',
+      admissions: 'https://www.ablaikhan.kz/',
       instagram: 'https://www.instagram.com/ablaikhan_university/',
       tiktok: 'https://www.tiktok.com/@ablaikhan_university',
       youtube: 'https://www.youtube.com/@AblaiKhanUniversity',
@@ -1113,7 +1113,7 @@ export const KAZAKHSTAN_UNIVERSITIES = [
     officialPortalUrl: 'https://amu.edu.kz',
     links: {
       website: 'https://amu.edu.kz',
-      admissions: 'https://amu.edu.kz/ru/abiturient/',
+      admissions: 'https://amu.edu.kz/',
       instagram: 'https://www.instagram.com/astana_medical_university/',
       tiktok: 'https://www.tiktok.com/@amu.edu.kz',
       youtube: 'https://www.youtube.com/@AstanaMedicalUniversity',
@@ -1317,7 +1317,7 @@ export const KAZAKHSTAN_UNIVERSITIES = [
     officialPortalUrl: 'https://auezov.edu.kz',
     links: {
       website: 'https://auezov.edu.kz',
-      admissions: 'https://auezov.edu.kz/ru/abiturient',
+      admissions: 'https://auezov.edu.kz/',
       instagram: 'https://www.instagram.com/auezov_university/',
       tiktok: 'https://www.tiktok.com/@auezov_university',
       youtube: 'https://www.youtube.com/@AuezovUniversity',
@@ -1381,7 +1381,7 @@ export const KAZAKHSTAN_UNIVERSITIES = [
     officialPortalUrl: 'https://tou.edu.kz',
     links: {
       website: 'https://tou.edu.kz',
-      admissions: 'https://tou.edu.kz/ru/abiturient',
+      admissions: 'https://tou.edu.kz/',
       instagram: 'https://www.instagram.com/toraighyrov_university/',
       tiktok: 'https://www.tiktok.com/@toraighyrov_university',
       youtube: 'https://www.youtube.com/@ToraighyrovUniversity',
@@ -1445,7 +1445,7 @@ export const KAZAKHSTAN_UNIVERSITIES = [
     officialPortalUrl: 'https://ku.edu.kz',
     links: {
       website: 'https://ku.edu.kz',
-      admissions: 'https://ku.edu.kz/ru/abiturient',
+      admissions: 'https://ku.edu.kz/',
       instagram: 'https://www.instagram.com/nku_kozybayev/',
       tiktok: 'https://www.tiktok.com/@nku_kozybayev',
       youtube: 'https://www.youtube.com/@NKUKozybayev',
@@ -1509,7 +1509,7 @@ export const KAZAKHSTAN_UNIVERSITIES = [
     officialPortalUrl: 'https://yu.edu.kz',
     links: {
       website: 'https://yu.edu.kz',
-      admissions: 'https://yu.edu.kz/ru/abiturient',
+      admissions: 'https://yu.edu.kz/',
       instagram: 'https://www.instagram.com/yessenov_university/',
       tiktok: 'https://www.tiktok.com/@yessenov_university',
       youtube: 'https://www.youtube.com/@YessenovUniversity',
@@ -1573,7 +1573,7 @@ export const KAZAKHSTAN_UNIVERSITIES = [
     officialPortalUrl: 'https://turan-edu.kz',
     links: {
       website: 'https://turan-edu.kz',
-      admissions: 'https://turan-edu.kz/ru/abiturientu',
+      admissions: 'https://turan.edu.kz/',
       instagram: 'https://www.instagram.com/turan_university/',
       tiktok: 'https://www.tiktok.com/@turan_university',
       youtube: 'https://www.youtube.com/@TuranUniversity',
@@ -1637,7 +1637,7 @@ export const KAZAKHSTAN_UNIVERSITIES = [
     officialPortalUrl: 'https://www.kaznaru.edu.kz',
     links: {
       website: 'https://www.kaznaru.edu.kz',
-      admissions: 'https://www.kaznaru.edu.kz/ru/abiturient',
+      admissions: 'https://kaznaru.edu.kz/',
       instagram: 'https://www.instagram.com/kaznaru_official/',
       tiktok: 'https://www.tiktok.com/@kaznaru_official',
       youtube: 'https://www.youtube.com/@KazNARU',

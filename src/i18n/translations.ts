@@ -4,6 +4,7 @@
 // and translations.en.ts and load the first time they are needed (see loadDictionary).
 import type { AppLanguage } from '../types';
 import { PATHWAYS_RU } from './translations.pathways';
+import { ROUTE_RU } from './translations.route';
 
 export const LANGUAGES: { code: AppLanguage; label: string; native: string }[] = [
   { code: 'kk', label: 'KK', native: 'Қазақша' },
@@ -1816,7 +1817,7 @@ const ru: Dict = {
 };
 
 // The role-based cabinet (goals, languages, programmes, graduate, family) keeps its strings in its own file.
-const RU: Dict = { ...ru, ...PATHWAYS_RU };
+const RU: Dict = { ...ru, ...PATHWAYS_RU, ...ROUTE_RU };
 
 /** The dictionaries loaded so far: Russian from the start, Kazakh and English once loadDictionary() fetched them. */
 export const DICTIONARIES: Partial<Record<AppLanguage, Dict>> = { ru: RU };

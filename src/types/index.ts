@@ -102,6 +102,8 @@ export interface ApplicantProfile {
 
   // Goals & Constraints
   targetUniversityIds: string[];
+  /** Universities of the open world list the applicant added (their ids start with `w_` and sit in targetUniversityIds). */
+  customUniversities?: WorldUniversity[];
   /** Programme and intake chosen for a university on the applicant's list */
   universityPlans?: Record<string, { program?: string; year?: string }>;
   targetTrack?: TargetTrack;
@@ -187,6 +189,7 @@ export type ProfileFact =
 /** Top-level sections of the signed-in cabinet (the left navigation). */
 export type AppSection =
   | 'home'
+  | 'route'
   | 'profile'
   | 'universities'
   | 'analysis'
@@ -360,6 +363,33 @@ export interface University {
   advantages: string[];
   cautions: string[];
   isDemoVerified: boolean;
+
+  /**
+   * How deep the record is: `full` — the whole knowledge base (campus, environment, insights); `basic` — official
+   * links and estimates the chance model needs, details to be checked on the official admissions page; `world` —
+   * a university from the open world list: only the name, the country and the official site are known, so no
+   * chance, grant or cost is estimated for it.
+   */
+  dataLevel?: 'full' | 'basic' | 'world';
+  /** Month the official links and key facts were last checked (YYYY-MM). */
+  verifiedAt?: string;
+}
+
+/** A university from the open world list (Hipo «university-domains-list»): name, country and official domain. */
+export interface WorldUniversity {
+  /** `w_` + the main domain (see shared/logic/world.js) */
+  id: string;
+  name: string;
+  /** Country name as the world list writes it (English) */
+  country: string;
+  /** ISO 3166-1 alpha-2 */
+  countryCode: string;
+  city?: string;
+  domains: string[];
+  /** Official website */
+  web: string;
+  /** Id of the same university in the UniRoute knowledge base, when the official domains match */
+  inBase?: string | null;
 }
 
 export interface RoadmapSubtask {
@@ -503,6 +533,96 @@ export interface LanguagePlan {
   testScore?: number;
 }
 
+// ---------------------------------------------------------------------------
+// «Мой путь»: decisions of the route, applications, answers of the admissions offices
+// ---------------------------------------------------------------------------
+
+/** Decisions of the route. Where, funding and major mirror profile fields, so the whole cabinet follows them. */
+export type RouteDecisionId = 'step' | 'where' | 'funding' | 'major' | 'primary';
+
+/** The next level of education the applicant chose; the options depend on where they are now. */
+export type RouteStep =
+  | 'specialized_school'
+  | 'stay_school'
+  | 'college'
+  | 'university'
+  | 'university_short'
+  | 'foundation'
+  | 'work_then_study'
+  | 'master'
+  | 'phd'
+  | 'mba';
+
+/** Where an application stands — from the first idea to enrolment. */
+export type ApplicationStatus = 'planning' | 'preparing' | 'submitted' | 'verified' | 'exam' | 'waiting' | 'accepted' | 'waitlist' | 'rejected' | 'enrolled';
+
+/** How the documents reach the university. `unknown` until the applicant checked it. */
+export type SubmissionChannel = 'online' | 'in_person' | 'email' | 'post' | 'unknown';
+
+export interface ApplicationRecord {
+  status: ApplicationStatus;
+  channel: SubmissionChannel;
+  /** The next date that matters for this application: exam, interview, results (YYYY-MM-DD) */
+  nextDate?: string | null;
+  nextLabel?: string;
+  note?: string;
+  updatedAt: string;
+}
+
+export type AnswerSource = 'phone' | 'visit' | 'website' | 'instagram' | 'email' | 'chat' | 'other';
+
+/** One answer to a question the applicant asked an admissions office (or read on an official page). */
+export interface AdmissionAnswer {
+  id: string;
+  /** null — a general question (the grant competition, the national test) */
+  universityId: string | null;
+  /** Question id from the checklist (see CLARIFY_TOPICS) or the applicant's own question */
+  topic: string;
+  answer: string;
+  source: AnswerSource;
+  /** Who answered: a name or a role ("assistant at the admissions office") */
+  who?: string;
+  /** YYYY-MM-DD */
+  date: string;
+  /** Confirmed in writing: an email, an official page, the admission rules */
+  written: boolean;
+  createdAt: string;
+}
+
+/** One change of a decision: kept so the applicant sees how the route evolved and can return to an earlier choice. */
+export interface RouteChange {
+  id: string;
+  decision: RouteDecisionId;
+  from: string;
+  to: string;
+  at: string;
+}
+
+export interface RouteState {
+  /** Chosen next step; undefined — the route shows its recommendation and asks to confirm it */
+  step?: RouteStep;
+  /** Countries inside the chosen regions the applicant focuses on (e.g. «Китай») */
+  countries?: string[];
+  /** The main university and the plan B */
+  primaryId?: string | null;
+  backupIds?: string[];
+  applications?: Record<string, ApplicationRecord>;
+  answers?: AdmissionAnswer[];
+  history?: RouteChange[];
+  /** Notes instead of a paper notebook: 'general' or a university id → text */
+  notes?: Record<string, string>;
+  /** Practice tests taken: test id (shared/data/practiceTests.js) → attempts, newest first */
+  practice?: Record<string, PracticeAttempt[]>;
+}
+
+/** One attempt at an official practice test, logged by the applicant. */
+export interface PracticeAttempt {
+  /** YYYY-MM-DD */
+  date: string;
+  /** The result as the test shows it: «6.5», «1320», «92/140» */
+  score?: string;
+}
+
 export interface PlannerState {
   favoriteOlympiadIds: string[];
   /** Deadline id → date it was marked as done */
@@ -516,6 +636,8 @@ export interface PlannerState {
   learningAgreement?: LearningAgreementRow[];
   drafts?: Partial<Record<WritingKind, string>>;
   languagePlan?: LanguagePlan | null;
+  /** «Мой путь»: decisions, applications, answers of the admissions offices, notes */
+  route?: RouteState;
 }
 
 /** One row of «Дедлайны», built from the universities, the favourite olympiads and the applicant's own dates. */

@@ -41,10 +41,10 @@ export const SCHOOLS_DATABASE = [
     requiredDocuments: ['заявление законных представителей', 'свидетельство о рождении/ИИН', 'табель успеваемости', 'фото 3х4', 'медицинская справка 075-у'],
     earlyDeadline: '15 января 2027 (старт приёма документов)',
     regularDeadline: '25 февраля 2027 (завершение регистрации на экзамен)',
-    officialPortalUrl: 'https://admissions.nis.edu.kz',
+    officialPortalUrl: 'https://www.nis.edu.kz/',
     links: {
       website: 'https://nis.edu.kz',
-      admissions: 'https://admissions.nis.edu.kz',
+      admissions: 'https://www.nis.edu.kz/',
       instagram: 'https://www.instagram.com/nisedukz/',
       youtube: 'https://www.youtube.com/@nisedukz',
       telegram: 'https://t.me/nisedukz',
@@ -118,7 +118,7 @@ export const SCHOOLS_DATABASE = [
     officialPortalUrl: 'https://fizmat.kz',
     links: {
       website: 'https://fizmat.kz',
-      admissions: 'https://fizmat.kz/admissions',
+      admissions: 'https://fizmat.kz/',
       instagram: 'https://www.instagram.com/fizmat.kz/',
       telegram: 'https://t.me/fizmatkz',
     },
@@ -191,7 +191,7 @@ export const SCHOOLS_DATABASE = [
     officialPortalUrl: 'https://bil.edu.kz',
     links: {
       website: 'https://bil.edu.kz',
-      admissions: 'https://bil.edu.kz/admissions',
+      admissions: 'https://bil.edu.kz/',
       instagram: 'https://www.instagram.com/bilimedukz/',
     },
     campus: {
@@ -264,7 +264,7 @@ export const SCHOOLS_DATABASE = [
     officialPortalUrl: 'https://www.haileybury.kz',
     links: {
       website: 'https://www.haileybury.kz',
-      admissions: 'https://www.haileybury.kz/en/admissions',
+      admissions: 'https://www.haileybury.kz/en',
       instagram: 'https://www.instagram.com/haileyburyastana/',
       linkedin: 'https://www.linkedin.com/school/haileybury-almaty/',
     },
@@ -334,10 +334,10 @@ export const SCHOOLS_DATABASE = [
     requiredDocuments: ['свидетельство о рождении', 'табель с годовыми оценками', 'дипломы олимпиад и конкурсов'],
     earlyDeadline: '15 февраля 2027 (олимпиадный поток)',
     regularDeadline: '10 мая 2027 (общий набор)',
-    officialPortalUrl: 'https://quantumschool.kz',
+    officialPortalUrl: 'https://quantum.edu.kz/',
     links: {
-      website: 'https://quantumschool.kz',
-      admissions: 'https://quantumschool.kz/admissions',
+      website: 'https://quantum.edu.kz/',
+      admissions: 'https://quantum.edu.kz/',
       instagram: 'https://www.instagram.com/quantumschool.kz/',
     },
     campus: {
@@ -409,7 +409,7 @@ export const SCHOOLS_DATABASE = [
     officialPortalUrl: 'https://tamos-education.kz',
     links: {
       website: 'https://tamos-education.kz',
-      admissions: 'https://tamos-education.kz/admissions',
+      admissions: 'https://tamos-education.kz/ru/',
       instagram: 'https://www.instagram.com/tamos_education/',
     },
     campus: {
@@ -481,7 +481,7 @@ export const SCHOOLS_DATABASE = [
     officialPortalUrl: 'https://miras.kz',
     links: {
       website: 'https://miras.kz',
-      admissions: 'https://miras.kz/ru/admissions',
+      admissions: 'https://miras.kz/',
       instagram: 'https://www.instagram.com/miras_school_almaty/',
     },
     campus: {

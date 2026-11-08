@@ -19,3 +19,5 @@ export declare const EUROPE_UNIVERSITIES: University[];
 export declare const ASIA_UNIVERSITIES: University[];
 export declare const SCHOOLS_DATABASE: University[];
 export declare const COLLEGES_DATABASE: University[];
+export declare const EXTENDED_UNIVERSITIES: University[];
+export declare const EXTENDED_SCHOOLS: University[];

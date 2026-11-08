@@ -7,6 +7,7 @@ import { EUROPE_UNIVERSITIES } from './europe.js';
 import { ASIA_UNIVERSITIES } from './asia.js';
 import { SCHOOLS_DATABASE } from './schools.js';
 import { COLLEGES_DATABASE } from './colleges.js';
+import { EXTENDED_UNIVERSITIES, EXTENDED_SCHOOLS } from './extended.js';
 
 // Ensure category is explicitly set on all records
 const UNIVERSITY_RECORDS = [
@@ -14,12 +15,15 @@ const UNIVERSITY_RECORDS = [
   ...USA_UNIVERSITIES,
   ...EUROPE_UNIVERSITIES,
   ...ASIA_UNIVERSITIES,
+  // Basic records from the official registries (official links + estimates; details on the admissions page)
+  ...EXTENDED_UNIVERSITIES,
 ].map((u) => (u.category ? u : { ...u, category: 'university' }));
 
 /** @type {import('./schema').University[]} */
 export const UNIVERSITY_DATABASE = [
   ...UNIVERSITY_RECORDS,
   ...SCHOOLS_DATABASE,
+  ...EXTENDED_SCHOOLS,
   ...COLLEGES_DATABASE,
 ];
 
@@ -29,7 +33,7 @@ export const UNIVERSITY_BY_ID = new Map(UNIVERSITY_DATABASE.map((u) => [u.id, u]
 export const UNIVERSITY_COUNTS = {
   total: UNIVERSITY_DATABASE.length,
   universities: UNIVERSITY_RECORDS.length,
-  schools: SCHOOLS_DATABASE.length,
+  schools: SCHOOLS_DATABASE.length + EXTENDED_SCHOOLS.length,
   colleges: COLLEGES_DATABASE.length,
   kazakhstan: UNIVERSITY_DATABASE.filter((u) => u.region === 'kazakhstan').length,
   usa_canada: UNIVERSITY_DATABASE.filter((u) => u.region === 'usa_canada').length,
@@ -62,4 +66,6 @@ export {
   ASIA_UNIVERSITIES,
   SCHOOLS_DATABASE,
   COLLEGES_DATABASE,
+  EXTENDED_UNIVERSITIES,
+  EXTENDED_SCHOOLS,
 };

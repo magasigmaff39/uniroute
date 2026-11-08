@@ -34,6 +34,9 @@ export default defineConfig({
           groups: [
             { name: 'react', test: /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             { name: 'icons', test: /[\\/]node_modules[\\/]lucide-react[\\/]/ },
+            // The extended catalogue (basic records from the official registries) in a file of its own keeps both
+            // halves of the base under the 500 kB mark; they download in parallel.
+            { name: 'universities-extended', test: /[\\/]shared[\\/]data[\\/]universities[\\/]extended\.js$/ },
             { name: 'universities', test: /[\\/]shared[\\/]data[\\/]universities[\\/]/ },
             // The radar and the model behind it: on the title page and in the cabinet, so one cached file for both.
             { name: 'radar', test: /[\\/]src[\\/]components[\\/]radar[\\/]|[\\/]shared[\\/]logic[\\/](chance|match)\.js$/ },

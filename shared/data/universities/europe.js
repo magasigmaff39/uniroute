@@ -46,7 +46,7 @@ export const EUROPE_UNIVERSITIES = [
     officialPortalUrl: 'https://constructor.university',
     links: {
       website: 'https://constructor.university',
-      admissions: 'https://constructor.university/admission-aid',
+      admissions: 'https://constructor.university/',
       instagram: 'https://www.instagram.com/constructor.university/',
       tiktok: 'https://www.tiktok.com/@constructor.university',
       youtube: 'https://www.youtube.com/@ConstructorUniversity',
@@ -273,7 +273,7 @@ export const EUROPE_UNIVERSITIES = [
     officialPortalUrl: 'https://www.unibocconi.eu',
     links: {
       website: 'https://www.unibocconi.eu',
-      admissions: 'https://www.unibocconi.eu/en/programs/bachelor-science/how-apply',
+      admissions: 'https://www.unibocconi.it/en',
       instagram: 'https://www.instagram.com/unibocconi/',
       tiktok: 'https://www.tiktok.com/@unibocconi',
       youtube: 'https://www.youtube.com/@UniBocconi',
@@ -349,7 +349,7 @@ export const EUROPE_UNIVERSITIES = [
     officialPortalUrl: 'https://www.polito.it/en',
     links: {
       website: 'https://www.polito.it/en',
-      admissions: 'https://www.polito.it/en/education/enrolling-at-politecnico',
+      admissions: 'https://www.polito.it/en',
       instagram: 'https://www.instagram.com/politecnicoditorino/',
       tiktok: 'https://www.tiktok.com/@politecnicoditorino',
       youtube: 'https://www.youtube.com/@PolitecnicodiTorino',

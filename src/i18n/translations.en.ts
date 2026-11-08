@@ -1,5 +1,6 @@
 // English UI dictionary. It loads the first time English is chosen (see loadDictionary in translations.ts).
 import { PATHWAYS_EN } from './translations.pathways.en';
+import { ROUTE_EN } from './translations.route.en';
 
 type Dict = Record<string, string>;
 
@@ -1792,5 +1793,5 @@ const en: Dict = {
   'Финансы': 'Finance',
 };
 
-const dictionary: Dict = { ...en, ...PATHWAYS_EN };
+const dictionary: Dict = { ...en, ...PATHWAYS_EN, ...ROUTE_EN };
 export default dictionary;

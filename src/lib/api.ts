@@ -2,6 +2,7 @@
 // never holds API keys: everything goes through /api. Errors surface as ApiError so the UI can show an
 // honest message instead of inventing data.
 import type {
+  WorldUniversity,
   ApplicantProfile,
   AppLanguage,
   ChanceEstimate,
@@ -428,6 +429,9 @@ export const universitiesApi = {
   socialSignals: (id: string) => request<{ universityId: string; platforms: SocialPlatformSignal[]; note?: string }>(`/universities/${id}/social`),
   socialAnalysis: (id: string, lang: AppLanguage) => request<SocialAnalysis>(`/universities/${id}/social/analysis?lang=${lang}`),
   chance: (id: string, profile: ApplicantProfile) => request<ChanceEstimate>(`/universities/${id}/chance`, { method: 'POST', body: { profile } }),
+  /** Any university of the world: the open list (name or official domain; `country` — ISO code). */
+  worldSearch: (q: string, country?: string) =>
+    request<{ items: WorldUniversity[]; total: number; size: number; source: string }>(`/universities/world/search?q=${encodeURIComponent(q)}${country ? `&country=${encodeURIComponent(country)}` : ''}`),
 };
 
 // ---------------------------------------------------------------------------

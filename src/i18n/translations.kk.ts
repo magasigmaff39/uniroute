@@ -1,5 +1,6 @@
 // Kazakh UI dictionary. It loads the first time Kazakh is chosen (see loadDictionary in translations.ts).
 import { PATHWAYS_KK } from './translations.pathways.kk';
+import { ROUTE_KK } from './translations.route.kk';
 
 type Dict = Record<string, string>;
 
@@ -1792,5 +1793,5 @@ const kk: Dict = {
   'Финансы': 'Қаржы',
 };
 
-const dictionary: Dict = { ...kk, ...PATHWAYS_KK };
+const dictionary: Dict = { ...kk, ...PATHWAYS_KK, ...ROUTE_KK };
 export default dictionary;
