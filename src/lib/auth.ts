@@ -42,6 +42,11 @@ function acceptSession(res: AuthResponse): UserAccount {
   return res.user;
 }
 
+/** Keeps the cached account in step after a change on the server (e.g. a confirmed e-mail). */
+export function rememberUser(user: UserAccount) {
+  cacheUser(user);
+}
+
 export function getActiveUser(): UserAccount | null {
   if (!getToken()) return null;
   try {

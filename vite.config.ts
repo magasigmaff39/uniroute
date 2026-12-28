@@ -38,6 +38,10 @@ export default defineConfig({
             // halves of the base under the 500 kB mark; they download in parallel.
             { name: 'universities-extended', test: /[\\/]shared[\\/]data[\\/]universities[\\/]extended\.js$/ },
             { name: 'universities', test: /[\\/]shared[\\/]data[\\/]universities[\\/]/ },
+            // The competition catalogue — the texts of more than a hundred competitions, which the planner and the
+            // deadlines read from the first screen. In a file of its own it downloads in parallel with the app code
+            // and keeps that code under the 500 kB mark.
+            { name: 'competitions', test: /[\\/]shared[\\/]data[\\/]olympiads(\.js$|[\\/])/ },
             // The radar and the model behind it: on the title page and in the cabinet, so one cached file for both.
             { name: 'radar', test: /[\\/]src[\\/]components[\\/]radar[\\/]|[\\/]shared[\\/]logic[\\/](chance|match)\.js$/ },
           ],

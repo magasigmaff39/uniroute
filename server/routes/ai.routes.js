@@ -3,7 +3,8 @@
 import { Router } from 'express';
 import { asyncHandler, badRequest } from '../utils/errors.js';
 import { requireString, requireObject } from '../utils/validate.js';
-import { aiLimiter } from '../middleware/rateLimit.js';
+import { aiGuard } from '../middleware/aiGuard.js';
+import { usageSummary } from '../services/usage.service.js';
 import { analyzeApplicant, compareUniversities, reviewEssay, translateTexts, aiStatus, quickVerdict, explainUniversityDifferences, essayFeedback, ESSAY_STAGES, essayStageTexts, draftWriting, reviewWriting, WRITING_KINDS } from '../services/ai.service.js';
 import { chat, chatStream, loadHistory, clearHistory, saveFeedback } from '../services/chat.service.js';
 import { clearMemory, getMemory } from '../services/memory.service.js';
@@ -16,6 +17,18 @@ const uiStateOf = (body) => (body?.uiState && typeof body.uiState === 'object' ?
 const profileOf = (body) => (body?.profile && typeof body.profile === 'object' ? body.profile : null);
 
 aiRouter.get('/status', (_req, res) => res.json(aiStatus()));
+
+/** Today's AI use and the limits of the person asking (a guest is counted by IP). */
+aiRouter.get(
+  '/usage',
+  asyncHandler(async (_req, res) => res.json(await usageSummary())),
+);
+
+/** A notice for the person when their use starts to look like misuse (see services/abuse.service.js). */
+const riskNotice = (req) =>
+  req.aiRisk && req.aiRisk.level !== 'ok'
+    ? { type: 'notice', code: 'AI_WARNING', level: req.aiRisk.level, message: 'Похоже на нецелевое или слишком частое использование AI. Ассистент помогает с поступлением и учёбой; при продолжении запросы будут замедлены.' }
+    : null;
 
 aiRouter.get(
   '/history',
@@ -46,16 +59,17 @@ const chatParams = (req) => ({
 
 aiRouter.post(
   '/chat',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
-    res.json(await chat(chatParams(req)));
+    const notice = riskNotice(req);
+    res.json({ ...(await chat(chatParams(req))), ...(notice ? { notice } : {}) });
   }),
 );
 
 /** Server-Sent Events: status → token* → (revision) → sources → done → suggestions. */
 aiRouter.post(
   '/chat/stream',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
     const params = chatParams(req);
     res.status(200);
@@ -72,6 +86,8 @@ aiRouter.post(
     const controller = new AbortController();
     req.on('close', () => controller.abort());
     const heartbeat = setInterval(() => !res.writableEnded && res.write(': ping\n\n'), 15_000);
+    const notice = riskNotice(req);
+    if (notice) send(notice);
     try {
       for await (const ev of chatStream({ ...params, signal: controller.signal })) send(ev);
     } catch (err) {
@@ -97,7 +113,7 @@ aiRouter.post(
 /** Body: { profile, language? } — preliminary verdict for the 7-question express test. */
 aiRouter.post(
   '/quick-verdict',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
     const profile = requireObject(req.body?.profile, 'profile');
     res.json(await quickVerdict({ userId: req.user?.id, profile, language: pickLang(req) }));
@@ -106,7 +122,7 @@ aiRouter.post(
 
 aiRouter.post(
   '/analyze',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
     const profile = requireObject(req.body?.profile, 'profile');
     const freeText = (req.body?.freeText || '').toString().slice(0, 6000);
@@ -118,7 +134,7 @@ aiRouter.post(
 /** Body: { universityIds: string[], profile?, uiState? } */
 aiRouter.post(
   '/compare',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
     const ids = Array.isArray(req.body?.universityIds) ? req.body.universityIds.map(String).slice(0, 6) : [];
     if (ids.length < 2) throw badRequest('Для сравнения нужно минимум два университета', 'VALIDATION');
@@ -129,7 +145,7 @@ aiRouter.post(
 /** Body: { universityIds: string[], profile?, uiState? } — differences explained by facts, without a ranking. */
 aiRouter.post(
   '/compare-insights',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
     const ids = Array.isArray(req.body?.universityIds) ? [...new Set(req.body.universityIds.map(String))].slice(0, 6) : [];
     if (ids.length < 2) throw badRequest('Для сравнения нужно минимум два университета', 'VALIDATION');
@@ -140,7 +156,7 @@ aiRouter.post(
 /** Body: { stage: hook|projects|university|future|all, sections, universityId?, profile? } — feedback on the applicant's own text. */
 aiRouter.post(
   '/essay-feedback',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
     const stage = ESSAY_STAGES.includes(req.body?.stage) ? req.body.stage : null;
     if (!stage) throw badRequest('Неизвестный этап письма', 'VALIDATION');
@@ -154,7 +170,7 @@ aiRouter.post(
 
 aiRouter.post(
   '/essay-review',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
     const essay = requireString(req.body?.essay, 'essay', { min: 80, max: 14000 });
     res.json(await reviewEssay({ userId: req.user?.id, essay, universityId: req.body?.universityId, profile: profileOf(req.body), language: pickLang(req), uiState: uiStateOf(req.body) }));
@@ -170,7 +186,7 @@ const writingKindOf = (body) => {
 /** Body: { kind, fields?, profile?, language? } — a draft from the template, improved by the model when configured. */
 aiRouter.post(
   '/writing/draft',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
     const kind = writingKindOf(req.body);
     const fields = req.body?.fields && typeof req.body.fields === 'object' ? req.body.fields : {};
@@ -181,7 +197,7 @@ aiRouter.post(
 /** Body: { kind, text, profile?, language? } — rules always, the model on top when configured. */
 aiRouter.post(
   '/writing/review',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
     const kind = writingKindOf(req.body);
     const text = requireString(req.body?.text, 'text', { min: 20, max: 20_000 });
@@ -191,7 +207,7 @@ aiRouter.post(
 
 aiRouter.post(
   '/translate',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
     const texts = Array.isArray(req.body?.texts) ? req.body.texts.map((t) => String(t ?? '').slice(0, 4000)).slice(0, 150) : null;
     if (!texts) throw badRequest('Ожидается массив texts', 'VALIDATION');
@@ -203,7 +219,7 @@ aiRouter.post(
 /** Body: { audio: { mimeType, dataBase64, fileName? } } */
 aiRouter.post(
   '/transcribe',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
     const a = req.body?.audio;
     if (!a || typeof a.dataBase64 !== 'string') throw badRequest('Аудио не получено', 'NO_FILE');

@@ -1,16 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import { Search, Star, ShieldCheck } from 'lucide-react';
-import type { ApplicantProfile, StudyGoal } from '../../types';
+import type { ApplicantProfile, RouteStageId, StudyGoal } from '../../types';
 import type { Planner } from '../../hooks/usePlanner';
 import type { ProgramFunding, ProgramType } from '../../../shared/data/programs';
 import { useI18n } from '../../i18n/I18nContext';
+import { useToast } from '../../context/ToastContext';
 import { SectionHeader, SectionTabs } from '../cabinet/ui';
 import { ProgramCard } from './ProgramCard';
 import { LearningAgreement } from './LearningAgreement';
+import { CourseLibrary } from './library/CourseLibrary';
 import { GUARDIANSHIP_GUIDE, HIGH_SCHOOL_PROGRAMMES, PROGRAM_DATABASE, PROGRAM_TYPES } from '../../../shared/data/programs.js';
 import { COUNTRY_REGION, goalOf, recommendPrograms } from '../../../shared/logic/programs.js';
 
-export type ProgramsTab = 'forYou' | 'catalog' | 'favorites' | 'exchange' | 'school';
+export type ProgramsTab = 'library' | 'forYou' | 'catalog' | 'favorites' | 'exchange' | 'school';
 
 interface ProgramsSectionProps {
   profile: ApplicantProfile;
@@ -21,17 +23,31 @@ interface ProgramsSectionProps {
 const FUNDINGS: ProgramFunding[] = ['full', 'stipend', 'free', 'partial', 'paid'];
 const REGIONS = ['kazakhstan', 'europe', 'usa_canada', 'asia'] as const;
 
-/** «Курсы и программы»: summer schools, exchanges, internships, volunteering, Foundation, online courses, vocational routes. */
+/**
+ * «Курсы и программы»: UniRoute's own courses as a bookcase («Курсы», the first tab), then summer schools, exchanges,
+ * internships, volunteering, Foundation, online courses and vocational routes.
+ */
 export const ProgramsSection: React.FC<ProgramsSectionProps> = ({ profile, planner, initialTab }) => {
   const { t, tx } = useI18n();
   const goal: StudyGoal = goalOf(profile);
-  const [tab, setTab] = useState<ProgramsTab>(initialTab || 'forYou');
+  const [tab, setTab] = useState<ProgramsTab>(initialTab || 'library');
   const [q, setQ] = useState('');
   const [type, setType] = useState<ProgramType | ''>('');
   const [funding, setFunding] = useState<ProgramFunding | 'funded' | ''>('');
   const [region, setRegion] = useState<string>('');
   const [onlineOnly, setOnlineOnly] = useState(false);
   const favorites = planner.planner.favoriteProgramIds || [];
+  const { notify } = useToast();
+  // A book's preparation plan becomes the applicant's own steps of «Мой путь» — editable there like any other step.
+  const plannedBooks = useMemo(() => Array.from(new Set((planner.planner.route?.customSteps || []).filter((s) => s.source === 'book' && s.ref).map((s) => s.ref as string))), [planner.planner.route?.customSteps]);
+  const addBookPlan = (course: { id: string }, book: { plan: { what: string }[]; stage: RouteStageId }) => {
+    const stamp = Date.now().toString(36);
+    planner.updateRoute((r) => ({
+      ...r,
+      customSteps: [...(r.customSteps || []), ...book.plan.map((step, i) => ({ id: `cs_${stamp}${i}`, stage: book.stage, title: tx(step.what), done: false, source: 'book' as const, ref: course.id }))].slice(0, 120),
+    }));
+    notify(t('lib.plan.toast', { n: book.plan.length }), 'success');
+  };
   const all = useMemo(() => recommendPrograms({ ...profile, languagePlan: planner.planner.languagePlan }, { goal, limit: 0 }), [profile, planner.planner.languagePlan, goal]);
   const byId = useMemo(() => new Map(all.map((x) => [x.program.id, x])), [all]);
 
@@ -56,7 +72,7 @@ export const ProgramsSection: React.FC<ProgramsSectionProps> = ({ profile, plann
     return <ProgramCard key={id} program={program} fit={pick?.fit} reasons={pick?.reasons} deadline={pick?.deadline} favorite={favorites.includes(id)} onToggleFavorite={planner.toggleProgram} />;
   };
 
-  const tabs: ProgramsTab[] = ['forYou', 'catalog', 'favorites', 'exchange', 'school'];
+  const tabs: ProgramsTab[] = ['library', 'forYou', 'catalog', 'favorites', 'exchange', 'school'];
   return (
     <div className="space-y-5 py-2 sm:py-4">
       <SectionHeader kicker={t('nav.section.programs')} title={t('prog.title')} subtitle={t('prog.subtitle')} />
@@ -65,6 +81,8 @@ export const ProgramsSection: React.FC<ProgramsSectionProps> = ({ profile, plann
         onChange={setTab}
         items={tabs.map((id) => ({ id, label: id === 'favorites' && favorites.length ? `${t('prog.tab.favorites')} · ${favorites.filter((f) => PROGRAM_DATABASE.some((p) => p.id === f)).length}` : t(`prog.tab.${id}`) }))}
       />
+
+      {tab === 'library' && <CourseLibrary plannedIds={plannedBooks} onAddPlan={addBookPlan} />}
 
       {tab === 'forYou' && (
         <div className="space-y-4 animate-fadeIn">

@@ -1,3 +1,4 @@
+import { uniShort } from '../../utils/uniName';
 import React, { useMemo, useRef, useState } from 'react';
 import { CheckCircle2, Circle, Clock, Loader2, Plus, ListPlus, Trash2, CalendarDays, FileText, Trophy, CalendarClock, ListChecks } from 'lucide-react';
 import type { ApplicantProfile, DeadlineItem, NavTarget, TaskCategory, University, UserTask } from '../../types';
@@ -203,7 +204,7 @@ export const TasksSection: React.FC<TasksSectionProps> = ({ profile, universitie
                   <UniversityCrest uni={uni} size={28} rounded="rounded-lg" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2 text-xs font-medium text-slate-700 dark:text-zinc-200">
-                      <span className="truncate">{uni.shortName}</span>
+                      <span className="truncate">{uniShort(uni)}</span>
                       <span className="tabular-nums text-slate-500 dark:text-zinc-400">{d}/{total}</span>
                     </div>
                     <div className="ar-progress h-1.5 mt-1.5">
@@ -253,7 +254,7 @@ export const TasksSection: React.FC<TasksSectionProps> = ({ profile, universitie
             <select id="task-uni" value={form.universityId} onChange={(e) => setForm({ ...form, universityId: e.target.value, deadlineKey: '' })} className="ar-input">
               <option value="">{t('tasks.link.none')}</option>
               {universities.map((u) => (
-                <option key={u.id} value={u.id}>{u.shortName}</option>
+                <option key={u.id} value={u.id}>{uniShort(u)}</option>
               ))}
             </select>
           </div>
@@ -265,7 +266,7 @@ export const TasksSection: React.FC<TasksSectionProps> = ({ profile, universitie
                 .filter((d) => !form.universityId || d.universityId === form.universityId)
                 .map((d) => (
                   <option key={d.id} value={d.id}>
-                    {[d.universityId ? UNIVERSITY_BY_ID.get(d.universityId)?.shortName : null, deadlineTitle(d), formatDate(d.date, lang, { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ')}
+                    {[d.universityId ? uniShort(UNIVERSITY_BY_ID.get(d.universityId)) : null, deadlineTitle(d), formatDate(d.date, lang, { day: 'numeric', month: 'short' })].filter(Boolean).join(' · ')}
                   </option>
                 ))}
             </select>
@@ -298,7 +299,7 @@ export const TasksSection: React.FC<TasksSectionProps> = ({ profile, universitie
         <select value={uniFilter} onChange={(e) => setUniFilter(e.target.value)} className="ar-input w-full sm:w-auto sm:max-w-xs min-h-10 py-2 sm:ml-auto" aria-label={t('tasks.link.university')}>
           <option value="all">{t('dl.allUniversities')}</option>
           {universities.map((u) => (
-            <option key={u.id} value={u.id}>{u.shortName}</option>
+            <option key={u.id} value={u.id}>{uniShort(u)}</option>
           ))}
           <option value="none">{t('dl.noUniversity')}</option>
         </select>
@@ -350,7 +351,7 @@ export const TasksSection: React.FC<TasksSectionProps> = ({ profile, universitie
                     <div className="flex flex-wrap items-center gap-1.5 mt-2">
                       {uni && (
                         <span className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-[var(--line)] py-0.5 pl-1 pr-2.5 text-xs font-medium text-slate-700 dark:text-zinc-200">
-                          <UniversityCrest uni={uni} size={16} rounded="rounded" /> <span className="truncate">{uni.shortName}</span>
+                          <UniversityCrest uni={uni} size={16} rounded="rounded" /> <span className="truncate">{uniShort(uni)}</span>
                         </span>
                       )}
                       {deadline && (

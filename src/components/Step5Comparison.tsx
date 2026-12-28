@@ -1,12 +1,17 @@
+import { uniShort } from '../utils/uniName';
+import { localCost } from '../utils/money';
+import { testPolicyText } from '../utils/testPolicy';
+import { opensAdmission } from '../../shared/logic/dates.js';
 import React, { useMemo, useState } from 'react';
 import { useI18n } from '../i18n/I18nContext';
 import { ArrowRight, ArrowLeft, Coins, Check, AlertCircle, Calendar, GraduationCap, Building, ShieldCheck, Briefcase, ScanSearch, Loader2, ExternalLink, Percent, Thermometer, X, Plus, GitCompare, Info, HelpCircle, Scale, FileText, Award } from 'lucide-react';
 import type { ApplicantProfile, ComparisonDimensionKey, ComparisonInsights, University } from '../types';
-import { aiApi, ApiError } from '../lib/api';
-import { estimateWithProjections } from '../../shared/logic/chance.js';
+import { aiApi } from '../lib/api';
+import { errorText } from '../lib/errorText';
+import { estimateWithProjections, needsLanguageCertificate } from '../../shared/logic/chance.js';
 import { Markdown } from './ui/Markdown';
 import { UniversityCrest } from './ui/UniversityCrest';
-import { ChanceScale } from './radar/parts';
+import { ChanceScale, TierBadge } from './radar/parts';
 import { useProgressCaptions } from '../hooks/useProgressCaptions';
 
 interface Step5ComparisonProps {
@@ -54,7 +59,7 @@ export const Step5Comparison: React.FC<Step5ComparisonProps> = ({ allUniversitie
 
   const compareCaption = useProgressCaptions(comparing, [t('progress.reading'), t('progress.universities'), t('progress.chances'), t('progress.finishing')]);
 
-  const describeError = (err: unknown) => (err instanceof ApiError ? (err.code === 'NETWORK' ? t('common.backendOffline') : err.message) : t('common.error'));
+  const describeError = (err: unknown) => errorText(err, t, lang);
 
   const runInsights = async () => {
     setComparing(true);
@@ -83,7 +88,7 @@ export const Step5Comparison: React.FC<Step5ComparisonProps> = ({ allUniversitie
     onMouseEnter: () => setHoverCol(id),
   });
 
-  const shortName = (id: string) => activeUnis.find((u) => u.id === id)?.shortName || id;
+  const shortName = (id: string) => uniShort(activeUnis.find((u) => u.id === id)) || id;
 
   return (
     <div className="space-y-6 py-4">
@@ -98,8 +103,8 @@ export const Step5Comparison: React.FC<Step5ComparisonProps> = ({ allUniversitie
           {activeUnis.map((u) => (
             <span key={u.id} className="inline-flex items-center gap-1.5 min-h-8 pl-1 pr-0.5 rounded-lg border border-[var(--line-strong)] bg-[var(--surface-raised)] text-xs font-semibold text-slate-800 dark:text-zinc-200">
               <UniversityCrest uni={u} size={22} rounded="rounded-[4px]" />
-              <span>{u.shortName}</span>
-              <button type="button" onClick={() => onToggleUni(u.id)} aria-label={t('compare.remove', { name: u.shortName })} title={t('compare.remove', { name: u.shortName })} className="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 dark:hover:text-rose-300 transition">
+              <span>{uniShort(u)}</span>
+              <button type="button" onClick={() => onToggleUni(u.id)} aria-label={t('compare.remove', { name: uniShort(u) })} title={t('compare.remove', { name: uniShort(u) })} className="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-500/10 dark:hover:text-rose-300 transition">
                 <X className="w-3.5 h-3.5" />
               </button>
             </span>
@@ -243,19 +248,16 @@ export const Step5Comparison: React.FC<Step5ComparisonProps> = ({ allUniversitie
                   {activeUnis.map((uni) => (
                     <th key={uni.id} {...col(uni.id, 'p-4 sm:p-5 text-slate-900 dark:text-white align-top font-normal')}>
                       <div className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span className="ar-badge">{uni.city}</span>
-                          <span className="text-xs font-semibold tabular-nums text-slate-600 dark:text-zinc-300">{uni.matchScore}% Match</span>
+                          <TierBadge tier={chances[uni.id].tier} />
                         </div>
                         <div className="flex items-center gap-2.5">
                           <UniversityCrest uni={uni} size={40} />
                           <div className="min-w-0">
-                            <h4 className="font-semibold text-base leading-tight text-slate-900 dark:text-white">{uni.shortName}</h4>
+                            <h4 className="font-semibold text-base leading-tight text-slate-900 dark:text-white">{uniShort(uni)}</h4>
                             <p className="text-xs text-slate-500 dark:text-zinc-400">{uni.country}</p>
                           </div>
-                        </div>
-                        <div className="flex flex-wrap gap-1">
-                          <span className="ar-badge">{uni.fitTier} Tier</span>
                         </div>
                       </div>
                     </th>
@@ -270,16 +272,14 @@ export const Step5Comparison: React.FC<Step5ComparisonProps> = ({ allUniversitie
                     const c = chances[uni.id];
                     return (
                       <td key={uni.id} {...col(uni.id, 'p-4 sm:p-5 align-top')}>
-                        <div className="flex items-end gap-2">
-                          <span className="text-2xl font-bold tabular-nums text-slate-900 dark:text-white leading-none">{c.probability}%</span>
-                          <span className="text-xs text-slate-500 mb-0.5">{c.tier}</span>
-                        </div>
+                        <span className="block text-2xl font-bold tabular-nums text-slate-900 dark:text-white leading-none">{c.probability}%</span>
                         <ChanceScale value={c.probability} className="mt-2.5" />
                         <ul className="mt-2.5 space-y-0.5 text-xs text-slate-600">
                           {c.factors.slice(0, 3).map((f, i) => (
-                            <li key={i} className={f.impact >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}>
-                              {f.impact >= 0 ? '+' : ''}
-                              {f.impact} · {f.note}
+                            // An arrow, not «+12»: what helps and what holds back, without the points of the model
+                            <li key={i} className={`flex items-start gap-1.5 ${f.impact > 0 ? 'text-emerald-700 dark:text-emerald-300' : f.impact < 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-600 dark:text-zinc-400'}`}>
+                              <span aria-hidden className="shrink-0 font-semibold">{f.impact > 0 ? '↑' : f.impact < 0 ? '↓' : '•'}</span>
+                              <span>{tx(f.note)}</span>
                             </li>
                           ))}
                         </ul>
@@ -292,9 +292,9 @@ export const Step5Comparison: React.FC<Step5ComparisonProps> = ({ allUniversitie
                   {rowHead(<Coins className="w-4 h-4 text-slate-500" />, t('compare.row.finance'))}
                   {activeUnis.map((uni) => (
                     <td key={uni.id} {...col(uni.id, 'p-4 sm:p-5 space-y-1 align-top')}>
-                      <div className="font-semibold text-slate-900 dark:text-white text-sm">{uni.hasFullGrantOrScholarship ? t('compare.fullFunding') : `$${uni.tuitionUSDPerYear.toLocaleString()} / ${t('compare.perYear')}`}</div>
+                      <div className="font-semibold text-slate-900 dark:text-white text-sm">{uni.hasFullGrantOrScholarship ? t('compare.fullFunding') : `${localCost(uni.tuitionUSDPerYear, uni, t)} / ${t('compare.perYear')}`}</div>
                       <div className="text-xs text-slate-500">
-                        {t('compare.living')}: ${uni.livingCostUSDPerYear.toLocaleString()} / {t('compare.perYear')}
+                        {t('compare.living')}: {localCost(uni.livingCostUSDPerYear, uni, t)} / {t('compare.perYear')}
                       </div>
                       <div className="text-slate-800 dark:text-zinc-200 font-medium">{tx(uni.scholarshipName)}</div>
                       <div className="text-slate-500 text-xs leading-relaxed">{tx(uni.scholarshipDescription)}</div>
@@ -307,12 +307,12 @@ export const Step5Comparison: React.FC<Step5ComparisonProps> = ({ allUniversitie
                   {activeUnis.map((uni) => (
                     <td key={uni.id} {...col(uni.id, 'p-4 sm:p-5 space-y-1.5 align-top')}>
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-slate-500">GPA:</span>
-                        <span className="font-semibold tabular-nums text-slate-900 dark:text-white">{uni.minGpa} / 4.0</span>
+                        <span className="text-slate-500">{t('compare.gpa')}:</span>
+                        <span className="font-semibold tabular-nums text-slate-900 dark:text-white">{profile.gpaScale === '5.0' ? t('compare.gpaOf5', { value: ((uni.minGpa / 4) * 5).toFixed(1) }) : `${uni.minGpa} / 4.0`}</span>
                       </div>
                       <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-500">IELTS:</span>
-                        <span className="font-semibold tabular-nums text-slate-900 dark:text-white">{uni.minIelts}+</span>
+                        <span className="font-semibold tabular-nums text-slate-900 dark:text-white">{uni.minIelts > 0 && needsLanguageCertificate(uni) ? `${uni.minIelts}+` : t('compare.notNeeded')}</span>
                       </div>
                       {uni.minSat && (
                         <div className="flex items-center justify-between text-xs">
@@ -322,7 +322,7 @@ export const Step5Comparison: React.FC<Step5ComparisonProps> = ({ allUniversitie
                       )}
                       {uni.minUnt && (
                         <div className="flex items-center justify-between text-xs">
-                          <span className="text-slate-500">ЕНТ:</span>
+                          <span className="text-slate-500">{t('uni.testPolicy.unt')}:</span>
                           <span className="font-semibold tabular-nums text-slate-900 dark:text-white">{uni.minUnt}+</span>
                         </div>
                       )}
@@ -330,7 +330,7 @@ export const Step5Comparison: React.FC<Step5ComparisonProps> = ({ allUniversitie
                         <span className="text-slate-500">{t('compare.acceptance')}:</span>
                         <span className="font-semibold tabular-nums text-slate-700 dark:text-zinc-200">{uni.acceptanceRate}</span>
                       </div>
-                      {uni.admissions?.testPolicy && <div className="text-xs text-slate-500">{tx(uni.admissions.testPolicy)}</div>}
+                      {uni.admissions?.testPolicy && <div className="text-xs text-slate-500">{testPolicyText(uni, t)}</div>}
                     </td>
                   ))}
                 </tr>
@@ -373,12 +373,12 @@ export const Step5Comparison: React.FC<Step5ComparisonProps> = ({ allUniversitie
                     <td key={uni.id} {...col(uni.id, 'p-4 sm:p-5 space-y-1.5 align-top')}>
                       {uni.earlyDeadline && (
                         <div>
-                          <span className="text-[11px] font-medium text-slate-500 block">Early:</span>
+                          <span className="text-[11px] font-medium text-slate-500 block">{t(opensAdmission(uni.earlyDeadline) ? 'dl.t.appStart' : 'dl.t.appEarly')}:</span>
                           <span className="font-semibold text-slate-800 dark:text-zinc-200">{tx(uni.earlyDeadline)}</span>
                         </div>
                       )}
                       <div>
-                        <span className="text-[11px] font-medium text-slate-500 block">{t('compare.regularRound')}:</span>
+                        <span className="text-[11px] font-medium text-slate-500 block">{t('dl.t.app')}:</span>
                         <span className="font-semibold text-slate-900 dark:text-white">{tx(uni.regularDeadline)}</span>
                       </div>
                       <a href={uni.officialPortalUrl} target="_blank" rel="noreferrer" className="ar-link text-xs pt-1">

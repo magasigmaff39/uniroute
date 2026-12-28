@@ -60,13 +60,51 @@ export function worldWebsite(entry) {
   return domain ? `https://${domain}/` : '';
 }
 
+const CATEGORY_LOGO = { university: '🎓', college: '🛠️', school: '🏫' };
+
 /**
- * A full University record from a world-list entry. Requirements, prices and dates are unknown and left empty
- * on purpose; screens check `dataLevel === 'world'` instead of estimating anything from them.
+ * An institution the applicant typed in by hand, because neither the base nor the world list has it (a regional
+ * college, an ordinary school, a new university). It is kept like a world-list record — the name, the kind, the
+ * country, the city and the site when known — and goes through the same code paths: no chance, no invented figures.
+ */
+export function manualInstitution({ name, category, countryCode, city, web }) {
+  const code = String(countryCode || '').toUpperCase();
+  const slug = String(name || '')
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[^a-zа-яёәғқңөұүһі0-9]+/gi, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40);
+  const site = String(web || '').trim();
+  const url = site ? (/^https?:\/\//i.test(site) ? site : `https://${site}`) : '';
+  let domain = '';
+  try {
+    domain = url ? new URL(url).hostname.replace(/^www\./, '') : '';
+  } catch {
+    domain = '';
+  }
+  return {
+    id: `w_custom-${slug || 'x'}-${Date.now().toString(36)}`.slice(0, 80),
+    name: String(name || '').trim().slice(0, 160),
+    country: COUNTRY_RU[code] || '',
+    countryCode: code,
+    city: String(city || '').trim().slice(0, 80),
+    domains: domain ? [domain] : [],
+    web: domain ? url : '',
+    category: ['university', 'college', 'school'].includes(category) ? category : 'university',
+    manual: true,
+  };
+}
+
+/**
+ * A full University record from a world-list entry (or from one the applicant added by hand). Requirements, prices
+ * and dates are unknown and left empty on purpose; screens check `dataLevel === 'world'` instead of estimating
+ * anything from them.
  */
 export function buildWorldUniversity(entry) {
   const code = String(entry.countryCode || '').toUpperCase();
   const website = entry.web || worldWebsite(entry);
+  const category = ['college', 'school'].includes(entry.category) ? entry.category : 'university';
   return {
     id: entry.id,
     name: entry.name,
@@ -76,9 +114,10 @@ export function buildWorldUniversity(entry) {
     country: COUNTRY_RU[code] || entry.country || '',
     flag: flagOf(code),
     region: worldRegion(code),
-    category: 'university',
+    category,
+    ...(entry.manual ? { manual: true } : {}),
     description: '',
-    logo: '🎓',
+    logo: CATEGORY_LOGO[category],
     coverImage: '',
     flagshipPrograms: [],
     supportedMajors: [],

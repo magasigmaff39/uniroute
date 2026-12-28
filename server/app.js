@@ -9,8 +9,14 @@ import { generalLimiter, authLimiter } from './middleware/rateLimit.js';
 import { errorMiddleware, notFoundMiddleware } from './utils/errors.js';
 import { mailStatus } from './services/mail.service.js';
 import { aiStatus } from './services/ai.service.js';
+import { contextMiddleware } from './services/requestContext.js';
+import { metricsMiddleware } from './services/metrics.service.js';
+import { adminRouter } from './routes/admin.routes.js';
+import { telemetryRouter } from './routes/telemetry.routes.js';
+import { testsRouter } from './routes/tests.routes.js';
 import { validateUniversityDatabase, UNIVERSITY_COUNTS } from '../shared/data/universities/index.js';
 import { OLYMPIAD_COUNTS } from '../shared/data/olympiads.js';
+import { validateQuestionBank } from '../shared/data/questionBank.js';
 
 import { authRouter, sendOtpHandler, verifyOtpHandler } from './routes/auth.routes.js';
 import { universitiesRouter } from './routes/universities.routes.js';
@@ -25,16 +31,22 @@ import { plannerRouter } from './routes/planner.routes.js';
 import { shareRouter } from './routes/share.routes.js';
 
 validateUniversityDatabase();
+validateQuestionBank();
 
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
 
+// Only this project's own sites (and its preview channels) — not every *.web.app or *.vercel.app on the internet.
+const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const projectSite = config.firebase.projectId ? new RegExp(`^https://${escapeRe(config.firebase.projectId)}(--[a-z0-9-]+)?\\.(web\\.app|firebaseapp\\.com)$`) : null;
+const vercelSite = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : null;
 const allowedOrigin = (origin) =>
   !origin ||
   !isProduction ||
   config.corsOrigins.includes(origin) ||
-  /^https:\/\/[a-z0-9-]+\.(web\.app|firebaseapp\.com|vercel\.app)$/.test(origin) ||
+  Boolean(projectSite && projectSite.test(origin)) ||
+  (vercelSite && origin === vercelSite) ||
   (config.publicUrl && origin === config.publicUrl);
 
 app.use(
@@ -47,6 +59,10 @@ app.use(
     maxAge: 600,
   }),
 );
+
+// The request's context (who is asking) follows every await; metrics count every /api request.
+app.use(contextMiddleware);
+app.use(metricsMiddleware);
 
 // Security headers for API responses (the static site gets its own set from firebase.json).
 app.use((_req, res, next) => {
@@ -76,19 +92,20 @@ app.use((req, res, next) => {
   next();
 });
 
+// Public health check: what the app needs to know (is AI / mail available), nothing about the infrastructure.
+// Details (storage, models, load, database latency) are in the admin panel: GET /api/admin/health.
 app.get('/api/health', (_req, res) => {
+  const ai = aiStatus();
   res.json({
     status: 'ok',
     service: 'UniRoute AI Backend',
-    version: '3.0.0',
+    version: '3.1.0',
     time: new Date().toISOString(),
-    runtime: isFirebaseRuntime ? 'firebase-functions' : 'node',
-    storage: { db: config.db.driver, files: config.files.driver },
     universities: UNIVERSITY_COUNTS,
     olympiads: OLYMPIAD_COUNTS,
-    ai: aiStatus(),
-    mail: mailStatus(),
-    auth: { googleSignIn: config.firebase.googleSignIn && Boolean(config.firebase.projectId), otpRequired: config.otp.required, otpDevMode: config.otp.devMode },
+    ai: { primary: ai?.primary ?? ai?.llm?.primary ?? 'none' },
+    mail: { configured: Boolean(mailStatus()?.configured) },
+    auth: { googleSignIn: config.firebase.googleSignIn && Boolean(config.firebase.projectId), otpRequired: config.otp.required },
   });
 });
 
@@ -103,6 +120,9 @@ app.use('/api/mail', mailRouter);
 app.use('/api/news', newsRouter);
 app.use('/api/planner', plannerRouter);
 app.use('/api/share', shareRouter);
+app.use('/api/tests', testsRouter);
+app.use('/api/telemetry', telemetryRouter);
+app.use('/api/admin', adminRouter);
 
 // Backwards-compatible aliases for the original frontend endpoints.
 app.post('/api/send-otp', authLimiter, sendOtpHandler);

@@ -1,3 +1,4 @@
+import { uniShort, uniName } from '../../utils/uniName';
 import React, { useEffect, useState } from 'react';
 import type { University } from '../../types';
 import { crestUrl, crestMonogram, crestPalette } from '../../data/crests';
@@ -53,7 +54,7 @@ export const UniversityCrest: React.FC<UniversityCrestProps> = ({ uni, size = 40
     <span
       className={`relative inline-flex items-center justify-center shrink-0 overflow-hidden ${rounded} ${frame} ${className}`}
       style={{ width: size, height: size }}
-      title={uni.name}
+      title={uniName(uni)}
     >
       {(!loaded || failed) && (
         <span className="absolute inset-0 flex items-center justify-center">
@@ -63,7 +64,7 @@ export const UniversityCrest: React.FC<UniversityCrestProps> = ({ uni, size = 40
       {src && !failed && (
         <img
           src={src}
-          alt={`${uni.shortName || uni.name} — герб`}
+          alt={`${uniShort(uni)} — герб`}
           width={inner}
           height={inner}
           loading="lazy"

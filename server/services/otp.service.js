@@ -5,13 +5,13 @@ import crypto from 'node:crypto';
 import { getStore, nowIso } from '../db/store.js';
 import { config } from '../config.js';
 import { badRequest } from '../utils/errors.js';
-import { sendMail, otpTemplate, isMailConfigured } from './mail.service.js';
+import { sendMail, codeMail, isMailConfigured } from './mail.service.js';
 
 const MAX_ATTEMPTS = 5;
 const hashCode = (email, code) => crypto.createHash('sha256').update(`${email}:${code}`).digest('hex');
 const otpId = (email) => crypto.createHash('sha1').update(String(email).toLowerCase()).digest('hex');
 
-export async function issueOtp(email, name) {
+export async function issueOtp(email, name, lang = 'ru') {
   email = String(email).toLowerCase();
   const code = crypto.randomInt(100000, 999999).toString();
   const expiresAt = new Date(Date.now() + config.otp.ttlMinutes * 60_000).toISOString();
@@ -19,12 +19,7 @@ export async function issueOtp(email, name) {
   const store = await getStore();
   await store.set('otp_codes', otpId(email), { email, codeHash: hashCode(email, code), expiresAt, attempts: 0, createdAt: nowIso() });
 
-  const mail = await sendMail({
-    to: email,
-    subject: `Код подтверждения UniRoute: ${code}`,
-    html: otpTemplate(name || 'Ученик', code, config.otp.ttlMinutes),
-    text: `Ваш код подтверждения UniRoute: ${code}. Действует ${config.otp.ttlMinutes} минут.`,
-  });
+  const mail = await sendMail({ to: email, ...codeMail('verify', { name: name || (lang === 'en' ? 'student' : lang === 'kk' ? 'оқушы' : 'ученик'), code, ttlMinutes: config.otp.ttlMinutes, lang }) });
 
   const response = {
     success: true,

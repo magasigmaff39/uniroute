@@ -1,6 +1,8 @@
-// «Пробные тесты»: official practice tests for the exams of the route (and the other exams), with a log of the
-// applicant's attempts. UniRoute does not write test items — every test opens on its organiser's site.
+// «Пробные тесты»: UniRoute's own diagnostic on the student's subjects (SubjectTest — short, for finding weak topics,
+// not a copy of any exam), then the official practice tests for the exams of the route (and the other exams), with a
+// log of the applicant's attempts. Official tests open on their organiser's site.
 import React, { useState } from 'react';
+import { SubjectTest } from './SubjectTest';
 import { Check, ExternalLink, Plus, Trash2, X, MessageSquareText } from 'lucide-react';
 import { PRACTICE_TESTS, NO_PUBLIC_TEST, type PracticeTest } from '../../../shared/data/practiceTests.js';
 import { useI18n } from '../../i18n/I18nContext';
@@ -89,7 +91,7 @@ const TestCard: React.FC<{ test: PracticeTest } & Pick<RouteActions, 'route' | '
   );
 };
 
-export const PracticeTab: React.FC<RouteActions> = ({ view, route, logPractice, openTab }) => {
+export const PracticeTab: React.FC<RouteActions> = ({ view, route, profile, logPractice, openTab, createTasks }) => {
   const { t } = useI18n();
   const routeExams = view.exams.map((e) => e.id as string);
   const mine = ALL_EXAMS.filter((id) => routeExams.includes(id));
@@ -114,6 +116,7 @@ export const PracticeTab: React.FC<RouteActions> = ({ view, route, logPractice, 
 
   return (
     <div className="space-y-5">
+      <SubjectTest profile={profile} createTasks={createTasks} />
       <p className="text-sm text-slate-500 dark:text-zinc-400 max-w-3xl leading-relaxed">{t('route.practice.lead')}</p>
       {total > 0 && <p className="text-sm text-slate-700 dark:text-zinc-200">{t('route.practice.total', { n: total })}</p>}
 

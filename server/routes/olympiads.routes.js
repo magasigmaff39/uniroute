@@ -1,8 +1,8 @@
 // /api/olympiads — catalogue search, personal recommendations, 12-month calendar and AI strategy.
 import { Router } from 'express';
 import { asyncHandler, notFound } from '../utils/errors.js';
-import { aiLimiter } from '../middleware/rateLimit.js';
-import { searchOlympiads, getOlympiad, recommendOlympiads, buildOlympiadCalendar } from '../services/olympiad.service.js';
+import { aiGuard } from '../middleware/aiGuard.js';
+import { searchOlympiads, getOlympiad, recommendOlympiads, buildOlympiadCalendar, sanitizeAsk, askOptions } from '../services/olympiad.service.js';
 import { olympiadAdvice } from '../services/ai.service.js';
 import { getProfile } from '../services/auth.service.js';
 import { OLYMPIAD_SUBJECTS, OLYMPIAD_CATEGORIES, OLYMPIAD_COUNTS } from '../../shared/data/olympiads.js';
@@ -32,15 +32,21 @@ async function resolveProfile(req) {
   return null;
 }
 
-/** Deterministic recommendations + calendar (works for guests when a profile is posted). */
+/**
+ * Deterministic recommendations + calendar (works for guests when a profile is posted). `ask` narrows them to
+ * what the pupil chose in the helper: themes, a class, their experience, a wish in their own words.
+ */
 olympiadsRouter.post(
   '/recommend',
   asyncHandler(async (req, res) => {
     const profile = await resolveProfile(req);
-    const recs = recommendOlympiads(profile, { limit: Math.min(20, Number(req.body?.limit) || 12) });
+    const options = askOptions(req.body?.ask ? sanitizeAsk(req.body.ask) : null);
+    const recs = recommendOlympiads(profile, { limit: Math.min(24, Number(req.body?.limit) || 12), ...options });
+    // With a theme asked the calendar shows the competitions on it, not the ones that fill the list up.
+    const onTopic = recs.filter((r) => r.onTopic);
     res.json({
-      items: recs.map((r) => ({ ...r.olympiad, fit: r.fit, reasons: r.reasons, nextActiveInMonths: r.nextActiveInMonths })),
-      calendar: buildOlympiadCalendar(recs),
+      items: recs.map((r) => ({ ...r.olympiad, fit: r.fit, reasons: r.reasons, nextActiveInMonths: r.nextActiveInMonths, onTopic: r.onTopic })),
+      calendar: buildOlympiadCalendar(options.focus?.length && onTopic.length ? onTopic : recs),
     });
   }),
 );
@@ -48,10 +54,19 @@ olympiadsRouter.post(
 /** AI strategy on top of the recommender. */
 olympiadsRouter.post(
   '/advice',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
     const profile = await resolveProfile(req);
-    res.json(await olympiadAdvice({ userId: req.user?.id, profile, language: pickLang(req), uiState: req.body?.uiState, limit: Math.min(10, Number(req.body?.limit) || 8) }));
+    res.json(
+      await olympiadAdvice({
+        userId: req.user?.id,
+        profile,
+        language: pickLang(req),
+        uiState: req.body?.uiState,
+        limit: Math.min(10, Number(req.body?.limit) || 8),
+        ask: req.body?.ask ? sanitizeAsk(req.body.ask) : null,
+      }),
+    );
   }),
 );
 

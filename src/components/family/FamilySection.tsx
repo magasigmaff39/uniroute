@@ -1,3 +1,4 @@
+import { uniShort } from '../../utils/uniName';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Copy, Link2, Trash2, UsersRound, ShieldCheck, Landmark, ListChecks, MessageSquareText, GraduationCap, ExternalLink, CalendarClock } from 'lucide-react';
 import type { ApplicantProfile, DeadlineItem, University } from '../../types';
@@ -289,7 +290,7 @@ export const FamilySection: React.FC<FamilySectionProps> = ({ profile, planner, 
                         <td className="py-2.5 pr-3">
                           <div className="flex items-center gap-2">
                             <UniversityCrest uni={u} size={28} rounded="rounded-lg" />
-                            <span className="font-semibold text-slate-900 dark:text-white">{u.shortName}</span>
+                            <span className="font-semibold text-slate-900 dark:text-white">{uniShort(u)}</span>
                           </div>
                           {u.tuitionUSDPerYear + u.livingCostUSDPerYear === 0 && <p className="mt-1 text-xs text-amber-700 dark:text-amber-300 max-w-[16rem]">{t('family.budget.aidOnly')}</p>}
                           {u.hasFullGrantOrScholarship && u.tuitionUSDPerYear > 0 && (
@@ -324,7 +325,7 @@ export const FamilySection: React.FC<FamilySectionProps> = ({ profile, planner, 
                 <div key={u.id} className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                      {u.flag} {u.shortName} · {u.city}
+                      {u.flag} {uniShort(u)} · {u.city}
                     </span>
                     <span className="text-sm font-semibold tabular-nums">{u.campus ? `${u.campus.neighborhoodSafety}/10` : '—'}</span>
                   </div>

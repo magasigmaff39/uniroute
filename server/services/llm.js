@@ -4,6 +4,16 @@
 import { geminiGenerate, isGeminiConfigured } from './gemini.client.js';
 import { chatCompletion, isAiConfigured as isGroqConfigured, parseJsonLoose } from './groq.client.js';
 import { HttpError } from '../utils/errors.js';
+import { assertAiAllowed, recordAiUsage } from './usage.service.js';
+
+/** Characters of a prompt, for the token estimate when a provider reports no usage. */
+function promptChars(opts) {
+  const text = (m) => {
+    const parts = Array.isArray(m?.parts) ? m.parts : Array.isArray(m?.content) ? m.content : null;
+    return parts ? parts.reduce((n, p) => n + (typeof p === 'string' ? p.length : String(p?.text || '').length), 0) : String(m?.content ?? '').length;
+  };
+  return String(opts.system || '').length + (opts.messages || []).reduce((n, m) => n + text(m), 0);
+}
 
 export function isLlmConfigured() {
   return isGeminiConfigured() || isGroqConfigured();
@@ -30,6 +40,20 @@ const TIER_TO_GROQ = { fast: 'fast', smart: 'chat', deep: 'chat' };
  */
 export async function complete(opts) {
   if (!isLlmConfigured()) throw new HttpError(503, 'AI не настроен: добавьте GEMINI_API_KEY (или GROQ_API_KEY) в .env', 'AI_NOT_CONFIGURED');
+  // Quotas are checked and every call is accounted for here, the one door to the model providers.
+  await assertAiAllowed();
+  const started = Date.now();
+  try {
+    const res = await completeOnce(opts);
+    recordAiUsage({ provider: res.provider, model: res.model, usage: res.usage, promptChars: promptChars(opts), outputChars: String(res.content || '').length, latencyMs: Date.now() - started, ok: true });
+    return res;
+  } catch (err) {
+    recordAiUsage({ provider: 'none', model: 'none', promptChars: promptChars(opts), latencyMs: Date.now() - started, ok: false, error: err?.code || err?.message });
+    throw err;
+  }
+}
+
+async function completeOnce(opts) {
   let geminiError = null;
   if (isGeminiConfigured() && !opts._skipGemini) {
     try {
@@ -91,10 +115,17 @@ export async function completeJson(opts) {
  */
 export async function* stream(opts) {
   if (!isLlmConfigured()) throw new HttpError(503, 'AI не настроен: добавьте GEMINI_API_KEY (или GROQ_API_KEY) в .env', 'AI_NOT_CONFIGURED');
+  await assertAiAllowed();
   if (isGeminiConfigured()) {
+    const started = Date.now();
+    let streamed = 0;
     try {
       const { geminiStream } = await import('./gemini.client.js');
-      for await (const ev of geminiStream(opts)) yield ev;
+      for await (const ev of geminiStream(opts)) {
+        if (ev.type === 'token') streamed += String(ev.text || '').length;
+        if (ev.type === 'done') recordAiUsage({ provider: 'gemini', model: ev.model, usage: ev.usage, promptChars: promptChars(opts), outputChars: streamed, latencyMs: Date.now() - started, ok: true });
+        yield ev;
+      }
       return;
     } catch (err) {
       if (err instanceof HttpError && ['AI_BLOCKED', 'AI_EMPTY_PROMPT'].includes(err.code)) throw err;
@@ -103,7 +134,10 @@ export async function* stream(opts) {
       yield { type: 'fallback', provider: 'groq' };
     }
   }
-  const res = await complete({ ...opts, geminiOnly: false, _skipGemini: true });
+  // The fallback answer is accounted for here; the quota was already checked at the start of the stream.
+  const started = Date.now();
+  const res = await completeOnce({ ...opts, geminiOnly: false, _skipGemini: true });
+  recordAiUsage({ provider: res.provider, model: res.model, usage: res.usage, promptChars: promptChars(opts), outputChars: String(res.content || '').length, latencyMs: Date.now() - started, ok: true });
   yield { type: 'token', text: res.content };
   yield { type: 'done', model: res.model, provider: res.provider, text: res.content };
 }

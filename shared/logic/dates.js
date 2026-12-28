@@ -21,6 +21,12 @@ export function parseRuDeadline(text) {
 }
 
 /** ISO date (YYYY-MM-DD) or null. */
+/**
+ * «25 июня 2027 (старт приёма)»: the day a college starts taking documents. It stands in the «early» field of a
+ * record but is not a deadline — nothing is due on it.
+ */
+export const opensAdmission = (text) => /(?:старт|начало)\s+при[её]ма/i.test(text || '');
+
 export function parseRuDeadlineIso(text) {
   const d = parseRuDeadline(text);
   return d ? d.toISOString().slice(0, 10) : null;

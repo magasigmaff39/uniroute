@@ -1,696 +1,897 @@
-import { ApplicantProfile, DiagnosticResult, University, RoadmapStep, FitTier } from '../types';
+// The advice engine: the readiness index, the ranked list of institutions and the step-by-step plan.
+//
+// Everything it says depends on the applicant's own answers — where they are going (Kazakhstan or abroad), what
+// kind of institution (a university, a college, a school), which direction and in which year. It never names an
+// exam, a scholarship or a university the applicant did not choose, and never shows a date that has passed.
+import { uniShort } from './uniName';
+import type { ApplicantProfile, DiagnosticResult, FitTier, ProfileFact, RoadmapStep, RoadmapSubtask, TargetRegion, University } from '../types';
 import { UNIVERSITY_DATABASE, UNIVERSITY_BY_ID } from '../data/universities';
-import { estimateChance, parseAcceptanceRate } from '../../shared/logic/chance.js';
+import { estimateChance, needsLanguageCertificate, normalizeGpa } from '../../shared/logic/chance.js';
+import { opensAdmission } from '../../shared/logic/dates.js';
+import { directionFit, rawFit, scoreUniversityFit } from '../../shared/logic/match.js';
+import { directionText, hasCreativeExam, keySubjects, untPairText } from './direction';
 
-// Normalize GPA to 4.0 scale
-function getNormalizedGpa(gpa: number, scale: '4.0' | '5.0'): number {
-  if (scale === '5.0') {
-    return Math.min(4.0, (gpa / 5.0) * 4.0);
-  }
-  return Math.min(4.0, gpa);
+type Track = 'university' | 'college' | 'school' | 'all';
+
+/** What the applicant's answers mean for the advice. */
+interface Context {
+  track: Track;
+  regions: TargetRegion[];
+  /** Kazakhstan is among the destinations (or no destination is chosen yet) */
+  kz: boolean;
+  /** At least one destination outside Kazakhstan */
+  abroad: boolean;
+  /** The applicant's own list */
+  targets: University[];
+  /** An English certificate is part of admission somewhere on the way */
+  needsCertificate: boolean;
+  usesSat: boolean;
+  satRequired: boolean;
+  usesUnt: boolean;
+  /** The last school years or after school: time to apply, not only to prepare */
+  finalYears: boolean;
+  /** Grades 7–9: exams and applications are years away */
+  early: boolean;
+  /** A creative speciality: creative exams instead of the profile subjects of the ЕНТ */
+  creative: boolean;
+  /** «Фармацевт, Психолог» or the chosen spheres; empty when nothing is chosen */
+  direction: string;
+  /** Profile subjects of the ЕНТ when the chosen professions agree on one pair */
+  pair: string;
+  /** School subjects of the direction */
+  subjects: string[];
 }
 
-// 1. Diagnostic Engine
-export function runDiagnostic(profile: ApplicantProfile): DiagnosticResult {
-  const normGpa = getNormalizedGpa(profile.gpa, profile.gpaScale);
-  // Real counts from the knowledge base (instead of unsourced statistics in the strength texts)
-  const totalInstitutions = UNIVERSITY_DATABASE.length;
-  const gpaPassCount = UNIVERSITY_DATABASE.filter((u) => normGpa >= u.minGpa).length;
-  const ieltsPassCount = profile.hasIelts && profile.ieltsScore ? UNIVERSITY_DATABASE.filter((u) => (profile.ieltsScore as number) >= u.minIelts).length : 0;
+const trackOf = (profile: ApplicantProfile): Track =>
+  profile.targetTrack || (profile.grade === 'grade_7' || profile.grade === 'grade_8' ? 'school' : profile.grade === 'college' ? 'college' : 'university');
 
-  // Academic readiness (0 - 100)
+function contextOf(profile: ApplicantProfile): Context {
+  const regions = profile.targetRegions || [];
+  const track = trackOf(profile);
+  const targets = (profile.targetUniversityIds || []).map((id) => UNIVERSITY_BY_ID.get(id)).filter((u): u is University => Boolean(u));
+  const abroad = regions.some((r) => r !== 'kazakhstan') || targets.some((u) => u.region !== 'kazakhstan');
+  const kz = regions.includes('kazakhstan') || regions.length === 0 || targets.some((u) => u.region === 'kazakhstan');
+  const university = track === 'university' || track === 'all';
+  return {
+    track,
+    regions,
+    kz,
+    abroad,
+    targets,
+    needsCertificate: abroad || targets.some((u) => needsLanguageCertificate(u)),
+    usesSat: university && (regions.includes('usa_canada') || targets.some((u) => Boolean(u.minSat))),
+    satRequired: targets.some((u) => Boolean(u.minSat) && u.admissions?.testPolicy === 'required'),
+    usesUnt: university && (kz || targets.some((u) => Boolean(u.minUnt))),
+    finalYears: profile.grade === 'grade_11' || profile.grade === 'grade_12' || profile.grade === 'gap_year' || profile.grade === 'college',
+    early: profile.grade === 'grade_7' || profile.grade === 'grade_8' || profile.grade === 'grade_9',
+    creative: hasCreativeExam(profile),
+    direction: directionText(profile, 'ru'),
+    pair: untPairText(profile, 'ru'),
+    subjects: keySubjects(profile, 3),
+  };
+}
+
+/**
+ * Before the first test a fresh account still holds the demo persona: its exams and awards are not the
+ * applicant's, so nothing in the plan is ticked off on their strength.
+ */
+const knows = (profile: ApplicantProfile, fact: ProfileFact): boolean => Boolean(profile.assessmentLevel || profile.fieldSources?.[fact]);
+
+const GRADE_PHRASE: Record<string, string> = {
+  grade_7: 'в 7-м классе',
+  grade_8: 'в 8-м классе',
+  grade_9: 'в 9-м классе',
+  grade_10: 'в 10-м классе',
+  grade_11: 'в 11-м классе',
+  grade_12: 'в 12-м классе',
+  college: 'ещё во время учёбы в колледже',
+  gap_year: 'сразу после школы',
+};
+
+const CEFR_SCORE: Record<string, number> = { A1: 25, A2: 38, B1: 52, B2: 68, C1: 84, C2: 94 };
+
+// ---------------------------------------------------------------------------
+// 1. Readiness: what is already strong and what stands in the way
+
+export function runDiagnostic(profile: ApplicantProfile): DiagnosticResult {
+  const c = contextOf(profile);
+  const normGpa = normalizeGpa(profile.gpa, profile.gpaScale);
+  // Counts are taken among the institutions the applicant is actually choosing from (kind and countries).
+  const inChoice = UNIVERSITY_DATABASE.filter((u) => (c.track === 'all' || (u.category || 'university') === c.track) && (!c.regions.length || c.regions.includes(u.region)));
+  const pool = inChoice.length >= 5 ? inChoice : UNIVERSITY_DATABASE;
+  const gpaPass = pool.filter((u) => normGpa >= u.minGpa).length;
+  const ielts = profile.hasIelts && profile.ieltsScore ? profile.ieltsScore : null;
+  const certified = pool.filter((u) => needsLanguageCertificate(u));
+  const ieltsPass = ielts ? certified.filter((u) => ielts >= u.minIelts).length : 0;
+  const unt = profile.hasUnt && profile.untScore ? profile.untScore : null;
+  const untPool = pool.filter((u) => Boolean(u.minUnt));
+  const untPass = unt ? untPool.filter((u) => unt >= (u.minUnt as number)).length : 0;
+
+  // Academic readiness (0–100): the grades plus the exam of the chosen way
   let academic = Math.round((normGpa / 4.0) * 80);
-  if (profile.hasSat && profile.satScore) {
+  if (profile.hasSat && profile.satScore && (c.usesSat || !unt)) {
     if (profile.satScore >= 1500) academic += 20;
     else if (profile.satScore >= 1400) academic += 15;
     else if (profile.satScore >= 1250) academic += 10;
     else academic += 5;
-  } else if (profile.hasUnt && profile.untScore) {
-    if (profile.untScore >= 120) academic += 20;
-    else if (profile.untScore >= 100) academic += 15;
+  } else if (unt) {
+    if (unt >= 120) academic += 20;
+    else if (unt >= 100) academic += 15;
     else academic += 8;
   } else {
     academic += 5;
   }
   academic = Math.min(100, Math.max(30, academic));
 
-  // Language readiness (0 - 100)
-  let language = 50;
-  if (profile.hasIelts && profile.ieltsScore) {
-    if (profile.ieltsScore >= 7.5) language = 98;
-    else if (profile.ieltsScore >= 7.0) language = 90;
-    else if (profile.ieltsScore >= 6.5) language = 80;
-    else if (profile.ieltsScore >= 6.0) language = 68;
+  // Language (0–100): the certificate when there is one, otherwise the applicant's own estimate of the level
+  let language: number;
+  if (ielts) {
+    if (ielts >= 7.5) language = 98;
+    else if (ielts >= 7.0) language = 90;
+    else if (ielts >= 6.5) language = 80;
+    else if (ielts >= 6.0) language = 68;
     else language = 55;
   } else {
-    language = 45;
+    const self = (profile.englishLevel && CEFR_SCORE[profile.englishLevel]) || 45;
+    language = c.needsCertificate ? Math.max(30, self - 10) : self;
   }
 
-  // Portfolio & Extracurriculars (0 - 100)
+  // Achievements outside lessons (0–100)
   let portfolio = 40;
   if (profile.olympiadLevel === 'international') portfolio += 55;
   else if (profile.olympiadLevel === 'republican') portfolio += 45;
   else if (profile.olympiadLevel === 'city') portfolio += 30;
   else if (profile.olympiadLevel === 'school') portfolio += 15;
-
   portfolio += Math.min(25, (profile.leadershipActivities || []).length * 10);
   portfolio = Math.min(100, portfolio);
 
-  // Financial Feasibility (0 - 100)
-  let financialFeasibility = 80;
-  if (profile.budgetTier === 'grant_only') {
-    // Grant only is totally fine, but requires matching with full funding
-    financialFeasibility = (academic >= 80 || portfolio >= 75) ? 90 : 70;
-  } else if (profile.budgetTier === 'up_to_5k') {
-    financialFeasibility = 85;
-  } else {
-    financialFeasibility = 95;
-  }
+  // Money (0–100)
+  let financialFeasibility: number;
+  if (profile.budgetTier === 'grant_only') financialFeasibility = academic >= 80 || portfolio >= 75 ? 90 : 70;
+  else if (profile.budgetTier === 'up_to_5k') financialFeasibility = 85;
+  else financialFeasibility = 95;
 
-  const overall = Math.round((academic * 0.35) + (language * 0.25) + (portfolio * 0.25) + (financialFeasibility * 0.15));
+  // English decides little where nobody asks for a certificate (the ЕНТ, a college, a local school).
+  const overall = c.needsCertificate
+    ? Math.round(academic * 0.35 + language * 0.25 + portfolio * 0.25 + financialFeasibility * 0.15)
+    : Math.round(academic * 0.5 + language * 0.1 + portfolio * 0.25 + financialFeasibility * 0.15);
 
-  // Strengths identification
-  const strengths: { title: string; desc: string; icon: string }[] = [];
-  
+  // --- Strengths
+  const strengths: DiagnosticResult['strengths'] = [];
   if (normGpa >= 3.7) {
     strengths.push({
-      title: 'Сильный академический фундамент (GPA ' + profile.gpa + ')',
-      desc: `Академический порог пройден: ${gpaPassCount} из ${totalInstitutions} (база UniRoute).`,
-      icon: 'GraduationCap'
+      title: `Сильные оценки: средний балл ${profile.gpa} из ${profile.gpaScale === '5.0' ? 5 : 4}`,
+      desc: `По оценкам вы проходите порог в ${gpaPass} из ${pool.length} заведений нашей базы, которые подходят под ваш выбор.`,
+      icon: 'GraduationCap',
     });
   }
-
-  if (profile.hasIelts && profile.ieltsScore && profile.ieltsScore >= 7.0) {
+  if (unt && unt >= 100 && c.usesUnt) {
     strengths.push({
-      title: 'Превосходный языковой уровень (IELTS ' + profile.ieltsScore + ')',
-      desc: `Языковой порог пройден: ${ieltsPassCount} из ${totalInstitutions} (база UniRoute).`,
-      icon: 'Languages'
-    });
-  } else if (profile.hasIelts && profile.ieltsScore && profile.ieltsScore >= 6.5) {
-    strengths.push({
-      title: 'Уверенный академический английский (IELTS ' + profile.ieltsScore + ')',
-      desc: `Языковой порог пройден: ${ieltsPassCount} из ${totalInstitutions} (база UniRoute).`,
-      icon: 'Languages'
+      title: `Высокий балл ЕНТ: ${unt} из 140`,
+      desc: untPool.length ? `Этого хватает для порога в ${untPass} из ${untPool.length} вузов Казахстана в нашей базе. Проходной балл на грант зависит от специальности — сверьте его с прошлогодним.` : 'С таким баллом можно участвовать в конкурсе на грант. Проходной балл зависит от специальности — сверьте его с прошлогодним.',
+      icon: 'Award',
     });
   }
-
+  if (ielts && ielts >= 6.5) {
+    strengths.push({
+      title: `${ielts >= 7.0 ? 'Отличный английский' : 'Уверенный английский'}: IELTS ${ielts}`,
+      desc: certified.length ? `Балл проходит языковой порог в ${ieltsPass} из ${certified.length} заведений базы, где нужен сертификат.` : 'Сертификат пригодится для программ на английском языке и стипендий.',
+      icon: 'Languages',
+    });
+  }
   if (profile.olympiadLevel === 'republican' || profile.olympiadLevel === 'international') {
     strengths.push({
-      title: 'Олимпиадный статус национального уровня',
-      desc: 'Призовые места в олимпиадах — сильный сигнал для грантового конкурса и отбора в KAIST, HKUST и NU.',
-      icon: 'Trophy'
+      title: profile.olympiadLevel === 'international' ? 'Международная олимпиада или конкурс' : 'Республиканская олимпиада или конкурс',
+      desc: 'Такие результаты дают преимущество в конкурсе на грант и при отборе в сильные заведения. Какие дипломы учитываются, написано в правилах приёма каждого вуза.',
+      icon: 'Trophy',
     });
   }
-
   if ((profile.leadershipActivities || []).length >= 2) {
     strengths.push({
-      title: 'Активный профиль внеклассной деятельности',
-      desc: 'Участие в клубах и проектах усиливает заявку при целостном рассмотрении (Holistic Review).',
-      icon: 'Users'
+      title: 'Есть дела вне уроков',
+      desc: 'Проекты, кружки и волонтёрство показывают инициативность — их учитывают зарубежные вузы и многие стипендиальные программы.',
+      icon: 'Users',
     });
   }
-
-  if (profile.hasSat && profile.satScore && profile.satScore >= 1450) {
+  if (profile.hasSat && profile.satScore && profile.satScore >= 1450 && c.usesSat) {
     strengths.push({
-      title: 'Выдающийся результат SAT (' + profile.satScore + ')',
-      desc: 'Math/Reading результат позволяет конкурировать за Full-Ride стипендии в США, Корее и Гонконге.',
-      icon: 'Award'
+      title: `Высокий балл SAT: ${profile.satScore}`,
+      desc: 'С таким результатом можно подаваться в большинство вузов, которые принимают SAT, и претендовать на стипендии.',
+      icon: 'Award',
     });
   }
-
-  // Fallback strength if needed
-  if (strengths.length === 0) {
+  if (!strengths.length) {
     strengths.push({
-      title: 'Четкая цель и осознанный старт',
-      desc: 'Своевременное планирование в ' + (profile.grade === 'grade_10' ? '10-м' : '11-м') + ' классе оставляет запас времени на подготовку.',
-      icon: 'Compass'
+      title: 'Вы начали заранее',
+      desc: `Вы планируете поступление ${GRADE_PHRASE[profile.grade] || 'заранее'} — есть время подготовиться без спешки.`,
+      icon: 'Compass',
     });
   }
 
-  // Bottlenecks / Risks identification
-  const bottlenecks: { title: string; desc: string; severity: 'high' | 'medium' | 'info'; action: string }[] = [];
+  // --- What stands in the way
+  const bottlenecks: DiagnosticResult['bottlenecks'] = [];
 
-  if (!profile.hasSat && (profile.targetRegions.includes('usa_canada') || profile.targetRegions.includes('asia'))) {
+  if (c.usesUnt && !unt && c.finalYears && profile.grade !== 'college') {
     bottlenecks.push({
-      title: 'Отсутствие стандартизированного теста SAT',
-      desc: 'Для подачи в топ-вузы США, KAIST и получения 100% гранта в Гонконге необходим сертификат SAT с высоким баллом.',
+      title: 'Ещё нет результата ЕНТ',
+      desc: `В вузы Казахстана и на государственный грант поступают по ЕНТ.${c.pair ? ` Профильные предметы для вашего выбора: ${c.pair}.` : c.creative ? ' На творческие специальности вместо профильных предметов сдают творческие экзамены в вузе.' : ' Профильные предметы зависят от специальности.'}`,
       severity: 'high',
-      action: 'Зарегистрироваться на ближайшую сессию Digital SAT и составить 8-недельный план подготовки.'
+      action: 'Узнать даты ЕНТ на testcenter.kz и начать решать пробные тесты.',
+    });
+  }
+
+  if (c.needsCertificate && !ielts && !c.early) {
+    const named = c.targets.filter((u) => needsLanguageCertificate(u) && u.minIelts > 0).slice(0, 2);
+    bottlenecks.push({
+      title: 'Нет сертификата по английскому',
+      desc: named.length
+        ? `Его просят заведения из вашего списка: ${named.map((u) => `${uniShort(u)} — IELTS от ${u.minIelts}`).join(', ')}.`
+        : 'Зарубежные вузы и программы на английском языке просят IELTS, TOEFL или свой языковой тест.',
+      severity: c.abroad && c.finalYears ? 'high' : 'medium',
+      action: 'Пройти пробный тест, чтобы узнать свой уровень, и выбрать дату экзамена.',
+    });
+  } else if (c.needsCertificate && ielts && !c.early) {
+    const short = c.targets.filter((u) => needsLanguageCertificate(u) && u.minIelts > ielts);
+    if (short.length) {
+      bottlenecks.push({
+        title: `IELTS ${ielts} пока ниже порога`,
+        desc: `Не хватает для: ${short.slice(0, 3).map((u) => `${uniShort(u)} (нужно ${u.minIelts})`).join(', ')}.`,
+        severity: 'medium',
+        action: 'Подтянуть самые слабые разделы теста и пересдать.',
+      });
+    } else if (!c.targets.length && c.abroad && ielts < 6.5) {
+      bottlenecks.push({
+        title: `IELTS ${ielts}: для части зарубежных вузов мало`,
+        desc: 'Многие зарубежные программы просят 6.5 и выше. Точный порог указан на странице приёма каждого вуза.',
+        severity: 'medium',
+        action: 'Добавить вузы в свой список — система сравнит ваш балл с их порогами.',
+      });
+    }
+  }
+
+  if (c.usesSat && !profile.hasSat && !c.early) {
+    bottlenecks.push({
+      title: 'Нет результата SAT',
+      desc: c.satRequired
+        ? 'В вашем списке есть вуз, где SAT обязателен.'
+        : 'Часть вузов США и некоторые вузы Азии просят SAT или учитывают его при распределении стипендий. Нужен ли он вам, написано на странице приёма каждого вуза.',
+      severity: c.satRequired ? 'high' : 'medium',
+      action: c.satRequired ? 'Записаться на ближайшую дату SAT и составить план подготовки.' : 'Проверить требование SAT у вузов из своего списка.',
     });
   }
 
   if (profile.budgetTier === 'grant_only') {
     bottlenecks.push({
-      title: 'Финансовое ограничение: только 100% грант',
-      desc: 'Платные формы обучения исключены. Стратегия должна фокусироваться на госгрантах МНВО РК, NU, Stipendium Hungaricum, KAIST KISS и Need-Blind колледжах.',
+      title: 'Нужен полный грант',
+      desc:
+        c.track === 'school'
+          ? 'Платное обучение вы не рассматриваете — выбирайте школы с бесплатным обучением или грантами: туда берут по конкурсному экзамену.'
+          : c.track === 'college'
+          ? 'Платное обучение вы не рассматриваете — значит, всё решает конкурс среднего балла аттестата на бесплатные места.'
+          : c.abroad
+            ? 'Платное обучение вы не рассматриваете. За рубежом полные стипендии есть не везде и конкурс на них высокий — нужен запасной вариант.'
+            : 'Платное обучение вы не рассматриваете — значит, всё решает конкурс на государственный грант: балл ЕНТ и выбор специальности.',
       severity: 'medium',
-      action: 'Диверсифицировать список вузов программами с полным финансированием.'
+      action: 'Добавить в список 2–3 варианта, где ваш шанс на бесплатное место выше среднего.',
     });
   }
 
-  if (!profile.hasIelts) {
+  if (c.abroad && c.track !== 'school' && (profile.leadershipActivities || []).length === 0) {
     bottlenecks.push({
-      title: 'Нет подтвержденного языкового сертификата',
-      desc: 'Без официального IELTS/TOEFL большинство зарубежных программ и NU не примут документы к основному конкурсу.',
-      severity: 'high',
-      action: 'Сдать диагностический mock-тест IELTS и забронировать официальную дату сдачи.'
+      title: 'Мало достижений вне уроков',
+      desc: 'Зарубежные вузы смотрят не только на оценки: им важны проекты, конкурсы, волонтёрство — то, что вы делали сами.',
+      severity: c.early ? 'info' : 'medium',
+      action: `Выбрать одно дело${c.direction ? ` по направлению «${c.direction}»` : ' по своему направлению'} и довести его до результата за 2–3 месяца.`,
     });
-  } else if (profile.ieltsScore && profile.ieltsScore < 6.5) {
+  }
+
+  if (!profile.targetMajors?.length && c.track !== 'school') {
     bottlenecks.push({
-      title: 'IELTS ' + profile.ieltsScore + ' — в зоне риска для зарубежных программ',
-      desc: 'Для топовых зарубежных вузов и прямого поступления в NU без подготовительного года (NUFYP) требуется 6.5+ (no band < 6.0).',
-      severity: 'medium',
-      action: 'Подтянуть секции Writing и Speaking с упором на академическую лексику.'
+      title: 'Направление ещё не выбрано',
+      desc: 'От него зависят экзамены, список заведений и советы.',
+      severity: 'info',
+      action: 'Отметить в профиле сферы, которые вам интересны.',
     });
   }
 
-  if (profile.leadershipActivities.length === 0) {
-    bottlenecks.push({
-      title: 'Дефицит подтвержденного внеклассного портфолио',
-      desc: 'Для вузов США и Европы одного табеля с оценками недостаточно — требуется подтверждение инициативности.',
-      severity: 'medium',
-      action: 'Запустить собственный социальный проект или присоединиться к волонтерской организации в течение 3 месяцев.'
-    });
-  }
+  // --- The advice: built from the applicant's own list, not from a list of famous names
+  const tiers = c.targets.filter((u) => u.dataLevel !== 'world').map((u) => estimateChance(profile, u).tier);
+  const hard = tiers.filter((t) => t === 'Dream').length;
+  const real = tiers.filter((t) => t === 'Target').length;
+  const safe = tiers.filter((t) => t === 'Safety').length;
+  const focus = bottlenecks.find((b) => b.severity === 'high') || bottlenecks.find((b) => b.severity === 'medium');
+  const listAdvice = !tiers.length
+    ? 'Начните со списка: один-два варианта, куда поступить сложно, два-три реальных и один-два надёжных. В «Подборе» видно, какие заведения подходят под ваши оценки и направление.'
+    : `В вашем списке сейчас: сложных — ${hard}, реальных — ${real}, надёжных — ${safe}. ${
+        safe === 0 ? 'Добавьте хотя бы один надёжный вариант (шанс от 60%) — это ваш запасной план.' : hard === 0 && real + safe >= 2 ? 'Запасные варианты есть — можно добавить и вариант посложнее.' : 'Список сбалансирован.'
+      }`;
+  const focusAdvice = focus ? ` Главное сейчас: ${focus.action.charAt(0).toLowerCase()}${focus.action.slice(1)}` : ' Серьёзных препятствий не видно — держите темп и следите за сроками.';
+  const opening = profile.advisorTone === 'strategic' ? '' : profile.advisorTone === 'academic' ? 'Оценки — ваша основа, остальное достраивается шаг за шагом. ' : 'Не нужно делать всё сразу — идите по шагам. ';
+  const strategicAdvice = `${opening}${listAdvice}${focusAdvice}`;
 
-  // Strategic advice tailored by advisor tone
-  let strategicAdvice = '';
-  if (profile.advisorTone === 'strategic') {
-    strategicAdvice = `Рекомендуется стратегия тройного эшелона: 2 амбициозных Dream-вуза с полным грантом (KAIST, NYUAD), 2 надежных Target-варианта (Nazarbayev University, Constructor/Jacobs) и 1 надёжный Safety-вариант (AITU по госгранту). Главная точка приложения усилий сейчас — ${!profile.hasSat ? 'сдача Digital SAT на 1450+' : 'шлифовка мотивационного эссе'}.`;
-  } else if (profile.advisorTone === 'academic') {
-    strategicAdvice = `Ваш академический профиль демонстрирует высокую дисциплину. Для перехода на уровень топ-мировых программ следует сфокусироваться на профильных дисциплинах STEM, подготовке развернутого портфолио исследовательских проектов и получении детализированных академических рекомендаций от преподавателей.`;
-  } else {
-    strategicAdvice = `У вас отличный стартовый потенциал! Самое главное сейчас — не распыляться на десятки вузов, а уверенно идти по шагам. Мы сформировали для вас сбалансированный маршрут: запасные варианты с бесплатным обучением снижают риск остаться без места.`;
-  }
+  const recommendedCategoryFocus =
+    c.track === 'school'
+      ? 'Вступительные экзамены в школу'
+      : c.track === 'college'
+        ? 'Колледж: конкурс аттестатов и бесплатные места'
+        : !c.abroad
+          ? profile.budgetTier === 'grant_only'
+            ? 'Государственный грант в вузах Казахстана'
+            : 'Вузы Казахстана: грант и платное обучение'
+          : profile.budgetTier === 'grant_only'
+            ? c.kz
+              ? 'Гранты Казахстана и полные стипендии за рубежом'
+              : 'Зарубежные программы с полной стипендией'
+            : c.kz
+              ? 'Зарубежные вузы и запасной вариант в Казахстане'
+              : 'Зарубежные вузы по вашему бюджету';
 
-  const recommendedCategoryFocus = (profile.budgetTier === 'grant_only') 
-    ? 'Госгранты Казахстана + 100% Зарубежные правительственные стипендии'
-    : 'Сбалансированные англоязычные программы Европы и Центральной Азии';
-
-  return {
-    readiness: {
-      overall,
-      academic,
-      language,
-      portfolio,
-      financialFeasibility,
-    },
-    strengths,
-    bottlenecks,
-    strategicAdvice,
-    recommendedCategoryFocus,
-  };
+  return { readiness: { overall, academic, language, portfolio, financialFeasibility }, strengths, bottlenecks, strategicAdvice, recommendedCategoryFocus };
 }
 
-// 2. Personalization & University Matching Engine
+// ---------------------------------------------------------------------------
+// 2. The ranked list of institutions
+
 export function matchUniversities(profile: ApplicantProfile): University[] {
-  const normGpa = getNormalizedGpa(profile.gpa, profile.gpaScale);
-  const userIelts = profile.hasIelts ? (profile.ieltsScore || 6.0) : 5.5;
-  const userSat = profile.hasSat ? (profile.satScore || 1200) : 0;
-  const userUnt = profile.hasUnt ? (profile.untScore || 80) : 0;
-
-  // Filter and score universities
-  const track = profile.targetTrack || (profile.grade === 'grade_7' || profile.grade === 'grade_8' ? 'school' : profile.grade === 'college' ? 'college' : 'university');
+  const normGpa = normalizeGpa(profile.gpa, profile.gpaScale);
+  const track = trackOf(profile);
   const regions = profile.targetRegions || [];
-  // Ordering keys kept outside the returned objects: the displayed score is capped at 98, so ranking uses the uncapped one.
-  const order = new Map<string, { inTrack: number; inRegion: number; raw: number; probability: number }>();
+  const direction = directionText(profile, 'ru');
+  const scale = profile.gpaScale === '5.0' ? 5 : 4;
+  // Ordering keys kept outside the returned objects: the list is ranked by the uncapped fit.
+  const order = new Map<string, { inTrack: number; inRegion: number; inDirection: number; raw: number; probability: number }>();
 
-  const scored = UNIVERSITY_DATABASE.map(uni => {
-    let score = 70;
-    
-    // Category & track preference
-    if (uni.category === track) score += 20;
-    else if (track !== 'all' && uni.category && uni.category !== track) score -= 30;
-
-    if (uni.category === 'school' && (profile.grade === 'grade_7' || profile.grade === 'grade_8')) score += 15;
-    if (uni.category === 'college' && profile.grade === 'grade_9') score += 15;
-
-    // Major compatibility bonus
-    const majorMatch = uni.supportedMajors.some(m => profile.targetMajors.includes(m));
-    if (majorMatch) score += 15;
-
-    // Region preference bonus
-    const regionMatch = profile.targetRegions.includes(uni.region);
-    if (regionMatch) score += 10;
-
-    // Academic threshold check
-    const gpaDiff = normGpa - uni.minGpa;
-    if (gpaDiff >= 0.3) score += 10;
-    else if (gpaDiff >= 0) score += 5;
-    else score -= 15;
-
-    // Language threshold check
-    const ieltsDiff = userIelts - uni.minIelts;
-    if (ieltsDiff >= 0.5) score += 8;
-    else if (ieltsDiff >= 0) score += 4;
-    else score -= 12;
-
-    // SAT check if applicable
-    if (uni.minSat) {
-      if (userSat >= uni.minSat + 50) score += 10;
-      else if (userSat >= uni.minSat) score += 5;
-      else if (userSat === 0) score -= 10;
-      else score -= 15;
-    }
-
-    // UNT check if applicable
-    if (uni.minUnt) {
-      if (userUnt >= uni.minUnt + 15) score += 10;
-      else if (userUnt >= uni.minUnt) score += 5;
-      else if (userUnt === 0 && uni.region === 'kazakhstan') score -= 5;
-    }
-
-    // Olympiad bonus — selective universities (≤ 20% acceptance) weigh awards the most
-    if (profile.olympiadLevel === 'republican' || profile.olympiadLevel === 'international') {
-      if (parseAcceptanceRate(uni.acceptanceRate) <= 20) score += 15;
-      else score += 6;
-    }
-
-    // Lifestyle fit from the extended knowledge base (climate preference, safety, diet)
-    if (uni.environment && profile.climatePreference && profile.climatePreference !== 'any') {
-      const climate = uni.environment.climate.toLowerCase();
-      const warm = /жарк|тёпл|тепл|субтроп|средиземн|экватор|пустын/.test(climate);
-      const cold = /холодн|снежн|резко|суров/.test(climate);
-      if (profile.climatePreference === 'warm' && warm) score += 4;
-      if (profile.climatePreference === 'warm' && cold) score -= 4;
-      if (profile.climatePreference === 'cold' && cold) score += 3;
-      if (profile.climatePreference === 'mild' && !warm && !cold) score += 3;
-    }
-    if (uni.campus && uni.campus.neighborhoodSafety <= 5) score -= 3;
-    if (profile.dietaryNeeds && /хал|halal/i.test(profile.dietaryNeeds) && uni.environment) {
-      const halal = uni.environment.foodOptions.some((f) => /хал|halal/i.test(f));
-      score += halal ? 2 : -4;
-    }
-
-    // Budget compatibility
-    if (profile.budgetTier === 'grant_only') {
-      if (uni.hasFullGrantOrScholarship) {
-        score += 10;
-      } else if (uni.tuitionUSDPerYear > 5000) {
-        score -= 40; // Heavy penalty if no full grant and expensive
-      }
-    } else if (profile.budgetTier === 'up_to_5k') {
-      if (uni.tuitionUSDPerYear <= 5000 || uni.hasFullGrantOrScholarship) {
-        score += 5;
-      } else {
-        score -= 20;
-      }
-    }
-
-    const rawScore = score;
-    score = Math.min(98, Math.max(45, score));
-
-    // Fit tier comes from the shared, explainable chance model (same numbers the backend and the details panel use)
+  const scored = UNIVERSITY_DATABASE.map((uni) => {
+    const raw = rawFit(profile, uni);
+    // The tier comes from the shared, explainable chance model (the same numbers the backend and the details panel use)
     const chance = estimateChance(profile, uni);
     const fitTier: FitTier = chance.tier;
+    const level = directionFit(profile, uni);
     order.set(uni.id, {
       inTrack: track === 'all' || (uni.category || 'university') === track ? 1 : 0,
       inRegion: regions.includes(uni.region) ? 1 : 0,
-      raw: rawScore,
+      inDirection: level,
+      raw,
       probability: chance.probability,
     });
 
-    // Generate clear, human-language "Why it fits" explanation tailored to user's exact inputs
-    let customWhyItFits = '';
-    // Statements below depend on the applicant's real numbers, so they never claim a fit that the thresholds do not show.
-    const budgetLabel = profile.budgetTier === 'grant_only' ? 'только 100% грант' : 'бюджет до $5,000';
-    const grantMention = (profile.budgetTier === 'grant_only' || profile.budgetTier === 'up_to_5k')
-      ? uni.hasFullGrantOrScholarship
-        ? `С учётом вашего бюджета (${budgetLabel}) важно, что здесь есть путь к полному финансированию: ${uni.scholarshipName}. `
-        : `С учётом вашего бюджета (${budgetLabel}): полного гранта нет, стоимость — $${uni.tuitionUSDPerYear.toLocaleString()} в год. `
-      : '';
-    const gpaLabel = `${profile.gpa}/${profile.gpaScale}${profile.gpaScale === '5.0' ? ` (≈${normGpa.toFixed(1)} из 4.0)` : ''}`;
-    const gpaNote = normGpa >= uni.minGpa
-      ? `Ваш GPA ${gpaLabel} проходит порог ${uni.minGpa} из 4.0.`
-      : `Ваш GPA ${gpaLabel} пока ниже порога ${uni.minGpa} из 4.0.`;
-    const ieltsNote = !profile.hasIelts
-      ? `Нужен IELTS ${uni.minIelts}+ — сертификата пока нет.`
-      : userIelts >= uni.minIelts
-        ? `IELTS ${userIelts} проходит порог ${uni.minIelts}.`
-        : `IELTS ${userIelts} пока ниже порога ${uni.minIelts}.`;
-
-    if (uni.id === 'nu') {
-      customWhyItFits = `Назарбаев Университет: ${gpaNote} ${ieltsNote} ${grantMention}Для поступивших по государственному гранту обучение покрывается полностью, с ежемесячной стипендией.`;
-    } else if (uni.id === 'aitu') {
-      customWhyItFits = `Сильный вариант для направления ${profile.targetMajors.includes('cs_ai') ? 'Computer Science & AI' : 'Software Engineering'}. ${profile.hasUnt ? `Ваш балл ЕНТ (${userUnt}) участвует в конкурсе на госгрант МНВО РК${uni.minUnt ? ` (ориентир ${uni.minUnt}+)` : ''}.` : 'Можно претендовать на государственный грант по профилю Математика + Информатика — для этого нужен ЕНТ.'} Кампус расположен в Astana Hub, рядом с IT-компаниями.`;
-    } else if (uni.id === 'kaist') {
-      customWhyItFits = `Как сильному STEM-кандидату ${profile.olympiadLevel !== 'none' ? 'с подтвержденным олимпиадным опытом' : 'с фокусом на технологии'}, KAIST предлагает обучение в топ-1 технологическом институте Азии со 100% стипендией KISS и ежемесячным пособием.`;
-    } else if (uni.id === 'constructor') {
-      customWhyItFits = `Качественное немецкое образование на 100% английском языке. ${gpaNote} Программа отложенной оплаты JU Study Plan позволяет начать учёбу без полной оплаты вперёд.`;
-    } else if (uni.id === 'bocconi') {
-      customWhyItFits = `Ведущая бизнес-школа континентальной Европы. Для студентов из Центральной Азии действует программа ISU Bocconi, которая при предоставлении справок о доходах семьи (2-НДФЛ) полностью оплачивает обучение и выделяет денежную стипендию на жизнь в Милане.`;
-    } else if (uni.id === 'hungaricum_bme') {
-      customWhyItFits = `Межправительственная программа Stipendium Hungaricum — один из самых доступных способов получить европейский инженерный диплом: для стипендиатов — 100% грант, бесплатное общежитие и стипендия. ${ieltsNote}`;
-    } else if (uni.id === 'sdu') {
-      customWhyItFits = `Университет предоставляет отличную базу по IT и бизнесу. Участие во внутренней олимпиаде SDU SPT позволяет выиграть 100% грант на все 4 года бакалавриата еще до сдачи школьных выпускных экзаменов.`;
-    } else if (uni.id === 'nis') {
-      customWhyItFits = `Назарбаев Интеллектуальная Школа — обучение по гранту «Өркен». Отбор проходит через комплексное тестирование по математике и естественным наукам; ${gpaNote.charAt(0).toLowerCase()}${gpaNote.slice(1)}`;
-    } else if (uni.id === 'rfmsh') {
-      customWhyItFits = `РФМШ — легендарная физмат школа. Идеальный выбор для кандидатов с математическими способностями; олимпиадный резерв и прямое поступление в топ-вузы.`;
-    } else if (uni.id === 'haileybury') {
-      customWhyItFits = `Haileybury — элитный британский диплом IB DP / IGCSE. Стипендиальная программа Sixth Form Scholarship позволяет учиться полностью бесплатно по результатам тестов CAT4.`;
-    } else if (uni.id === 'aitu_college') {
-      customWhyItFits = `Высший колледж AITU — прямой интегрированный переход на 2–3 курс бакалавриата Astana IT University без сдачи общего ЕНТ. Государственный грант со стипендией.`;
-    } else if (uni.id === 'polytech_astana') {
-      customWhyItFits = `Астанинский политехнический колледж — обучение на новейшем оборудовании Festo и стандартам WorldSkills со 100% госзаказом, стипендией и общежитием.`;
-    } else if (uni.id === 'george_brown') {
-      customWhyItFits = `George Brown College (Торонто) — прикладной канадский диплом с оплачиваемыми Co-op семестрами и правом на 3-летнее разрешение на работу в Канаде (PGWP).`;
-    } else {
-      customWhyItFits = uni.whyItFits + ' ' + grantMention;
+    // «Почему подходит»: only statements the applicant's own numbers support.
+    const notes: string[] = [];
+    if (uni.category !== 'school' && (profile.targetMajors || []).length) {
+      notes.push(
+        level === 2
+          ? direction
+            ? `Здесь учат по вашему направлению («${direction}»).`
+            : 'Здесь учат по вашему направлению.'
+          : level === 1
+            ? 'Есть близкие программы, но вашей среди основных нет — проверьте список специальностей на официальном сайте.'
+            : 'Вашего направления среди основных программ нет — проверьте список специальностей на официальном сайте.',
+      );
+    }
+    const minOnScale = scale === 5 ? ((uni.minGpa / 4) * 5).toFixed(1) : uni.minGpa.toFixed(1);
+    notes.push(normGpa >= uni.minGpa ? `Ваш средний балл ${profile.gpa} из ${scale} проходит порог.` : `Ваш средний балл ${profile.gpa} из ${scale} пока ниже порога (нужно от ${minOnScale}).`);
+    if (needsLanguageCertificate(uni) && uni.minIelts > 0) {
+      notes.push(!profile.hasIelts ? `Нужен IELTS от ${uni.minIelts} — сертификата пока нет.` : (profile.ieltsScore || 0) >= uni.minIelts ? `IELTS ${profile.ieltsScore} проходит порог ${uni.minIelts}.` : `IELTS ${profile.ieltsScore} пока ниже порога ${uni.minIelts}.`);
+    }
+    if (uni.minUnt) {
+      notes.push(!profile.hasUnt ? `Для гранта нужен ЕНТ (ориентир — от ${uni.minUnt} баллов).` : (profile.untScore || 0) >= uni.minUnt ? `ЕНТ ${profile.untScore} проходит порог ${uni.minUnt}.` : `ЕНТ ${profile.untScore} пока ниже порога ${uni.minUnt}.`);
+    }
+    if (profile.budgetTier === 'grant_only' || profile.budgetTier === 'up_to_5k') {
+      notes.push(
+        uni.hasFullGrantOrScholarship
+          ? `Есть путь к бесплатному обучению: ${uni.scholarshipName}.`
+          : `Полного гранта нет, обучение — около $${uni.tuitionUSDPerYear.toLocaleString('en-US')} в год.`,
+      );
     }
 
-    return {
-      ...uni,
-      matchScore: score,
-      fitTier,
-      whyItFits: customWhyItFits,
-    };
+    return { ...uni, matchScore: scoreUniversityFit(profile, uni), fitTier, whyItFits: `${uni.whyItFits} ${notes.join(' ')}`.trim() };
   });
 
-  // Same priorities as the automatic pick (shared/logic/match.js): the chosen track first, then the chosen regions,
-  // then the uncapped fit and the estimated chance. Changing a region or the budget therefore reorders the list.
+  // The same priorities as the automatic pick (shared/logic/match.js): the chosen kind first, then the chosen
+  // countries, then the institutions that teach the chosen direction, then the fit and the estimated chance.
   scored.sort((a, b) => {
     const ka = order.get(a.id)!;
     const kb = order.get(b.id)!;
-    return kb.inTrack - ka.inTrack || kb.inRegion - ka.inRegion || kb.raw - ka.raw || kb.probability - ka.probability;
+    return kb.inTrack - ka.inTrack || kb.inRegion - ka.inRegion || kb.inDirection - ka.inDirection || kb.raw - ka.raw || kb.probability - ka.probability;
   });
 
   return scored;
 }
 
-// 3. Dynamic Roadmap Generator
-export function generateRoadmap(profile: ApplicantProfile, _matchedUnis: University[]): RoadmapStep[] {
-  const is11th = profile.grade === 'grade_11' || profile.grade === 'grade_12';
-  const targetMajorTitle = profile.targetMajors[0] ? profile.targetMajors[0].toUpperCase() : 'IT & STEM';
+// ---------------------------------------------------------------------------
+// 3. The plan: steps with dates counted from the year of admission
 
-  // One concrete subtask per university/school/college the applicant selected, with its real deadline and portal
-  const targetUniSubtasks = (profile.targetUniversityIds || [])
-    .map((id) => UNIVERSITY_BY_ID.get(id))
-    .filter((u): u is University => Boolean(u))
-    .slice(0, 6)
-    .map((u) => ({
+const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
+const ASAP = 'как можно скорее';
+
+/** The year the applicant enters: the one in the profile, otherwise the nearest autumn. */
+function admissionYear(profile: ApplicantProfile, now: Date): number {
+  const year = Number(profile.targetYear);
+  if (year >= 2000 && year < 2100) return year;
+  return now.getFullYear() + (now.getMonth() >= 8 ? 1 : 0);
+}
+
+/** Periods counted in months from September of the admission year (−8 is January); a period never lies in the past. */
+function calendarOf(year: number, now: Date) {
+  const thisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const at = (offset: number) => new Date(year, 8 + offset, 1);
+  const span = (from: number, to: number): string => {
+    const end = at(to);
+    if (end < thisMonth) return ASAP;
+    const start = at(from) < thisMonth ? thisMonth : at(from);
+    if (start.getFullYear() !== end.getFullYear()) return `${MONTHS[start.getMonth()]} ${start.getFullYear()} – ${MONTHS[end.getMonth()]} ${end.getFullYear()}`;
+    if (start.getMonth() === end.getMonth()) return `${MONTHS[end.getMonth()]} ${end.getFullYear()}`;
+    return `${MONTHS[start.getMonth()]} – ${MONTHS[end.getMonth()]} ${end.getFullYear()}`;
+  };
+  /** Months until the studies begin */
+  const monthsLeft = (year - now.getFullYear()) * 12 + (8 - now.getMonth());
+  return { span, monthsLeft };
+}
+type Calendar = ReturnType<typeof calendarOf>;
+
+/** One task per institution of the applicant's own list, with its real dates and official page. */
+function targetSubtasks(targets: University[]): RoadmapSubtask[] {
+  return targets.slice(0, 6).map((u) => {
+    const dates = [u.earlyDeadline && `${opensAdmission(u.earlyDeadline) ? 'приём документов — с' : 'ранний срок —'} ${u.earlyDeadline}`, u.regularDeadline && `${opensAdmission(u.earlyDeadline) ? 'последний день' : 'основной срок'} — ${u.regularDeadline}`].filter(Boolean).join(', ');
+    return {
       id: `dl-uni-${u.id}`,
-      title: `Подать заявку в ${u.shortName}: ${u.earlyDeadline ? `ранний раунд ${u.earlyDeadline}, ` : ''}основной ${u.regularDeadline} (${u.officialPortalUrl})`,
+      title: `Подать документы в ${uniShort(u)}: ${dates || 'срок уточните на официальном сайте'}${u.officialPortalUrl ? ` (${u.officialPortalUrl})` : ''}`,
       isCompleted: false,
-      deadline: u.regularDeadline,
-    }));
+      ...(u.regularDeadline ? { deadline: u.regularDeadline } : {}),
+    };
+  });
+}
 
-  const primaryTargetId = (profile.targetUniversityIds && profile.targetUniversityIds[0]) || null;
-  const primaryTarget = primaryTargetId ? UNIVERSITY_BY_ID.get(primaryTargetId) : null;
-  const targetCategory = primaryTarget?.category || (profile.targetTrack !== 'all' ? profile.targetTrack : null);
+/** The exams an institution asks for, with its own numbers — only those that are part of its admission. */
+function requirementLine(u: University): string {
+  const parts: string[] = [];
+  if (needsLanguageCertificate(u) && u.minIelts > 0) parts.push(`IELTS от ${u.minIelts}`);
+  if (u.minSat) parts.push(`SAT от ${u.minSat}`);
+  if (u.minUnt) parts.push(`ЕНТ от ${u.minUnt}`);
+  return parts.length ? `Ориентиры ${uniShort(u)}: ${parts.join(', ')}.` : `Какие экзамены нужны в ${uniShort(u)}, указано на официальном сайте.`;
+}
 
-  // -------------------------------------------------------------------------
-  // 1. SCHOOL / LYCEUM TRACK (НИШ, РФМШ, БИЛ, Haileybury, etc.)
-  // -------------------------------------------------------------------------
-  if (targetCategory === 'school') {
-    const schoolName = primaryTarget?.shortName || 'Лицей / НИШ / РФМШ';
-    const deadline = primaryTarget?.regularDeadline || 'Март 2027';
-    const portal = primaryTarget?.officialPortalUrl || 'приёмная комиссия';
+export function generateRoadmap(profile: ApplicantProfile, _matchedUnis: University[], now: Date = new Date()): RoadmapStep[] {
+  const c = contextOf(profile);
+  const year = admissionYear(profile, now);
+  const cal = calendarOf(year, now);
+  const primary = c.targets[0] || null;
+  const category = primary?.category || (c.track !== 'all' ? c.track : 'university');
+  const steps = category === 'school' ? schoolPlan(profile, c, cal, primary) : category === 'college' ? collegePlan(profile, c, cal, primary) : universityPlan(profile, c, cal, primary);
 
-    return [
-      {
-        id: 'step-school-exams',
-        title: `Вступительные испытания в ${schoolName}`,
-        category: 'exams',
-        timeFrame: 'immediate',
-        targetDate: 'Январь - Февраль 2027',
-        description: primaryTarget?.id === 'nis'
-          ? 'Комплексное тестирование на грант Президента РК «Өркен» (Математика, естествознание, пространственное мышление и языковой блок).'
-          : primaryTarget?.id === 'rfmsh'
-          ? 'Профильный письменный экзамен по математике и логике РФМШ.'
-          : primaryTarget?.id === 'haileybury'
-          ? 'Когнитивное тестирование CAT4 и профильные академические предметы на стипендию Sixth Form.'
-          : 'Сдача вступительного тестирования по математике и логике.',
-        isKeyMilestone: true,
-        guidanceTip: primaryTarget?.id === 'nis'
-          ? 'Решайте сборники заданий НИШ прошлых лет на пространственное мышление и задачи на скорость/логику — на них срезаются до 40% абитуриентов.'
-          : 'Высокие результаты в олимпиадах Дарын или Жаутыковской олимпиаде дают преимущественное право на зачисление.',
-        templateAvailable: true,
-        subtasks: [
-          {
-            id: 'sch-ex-1',
-            title: primaryTarget?.id === 'nis'
-              ? 'Пройти 5 пробных комплексных тестов «Өркен» (математическая грамотность, естествознание, пространственное мышление)'
-              : primaryTarget?.id === 'haileybury'
-              ? 'Подготовиться к тестам CAT4 (Non-verbal, Spatial, Verbal reasoning) и академическому английскому'
-              : `Решить открытый банк вступительных экзаменов прошлых лет ${schoolName}`,
-            isCompleted: false,
-          },
-          { id: 'sch-ex-2', title: 'Усилить языковой блок (казахский / русский / академический английский)', isCompleted: false },
-          { id: 'sch-ex-3', title: 'Провести контрольный тайм-тест в условиях ограниченного времени (60-90 минут)', isCompleted: false },
-        ],
-      },
-      {
-        id: 'step-school-docs',
-        title: 'Школьный пакет документов для приёмной комиссии',
-        category: 'documents',
-        timeFrame: '1-2_months',
-        targetDate: 'Февраль - Март 2027',
-        description: 'Формирование личного дела абитуриента согласно правилам конкурсного отбора.',
-        isKeyMilestone: false,
-        guidanceTip: 'Медицинские справки формы 075/у и флюорографию делайте заранее — поликлиники перегружены перед окончанием приёма.',
-        templateAvailable: true,
-        subtasks: [
-          { id: 'sch-doc-1', title: 'Получить табель успеваемости за предыдущие классы, заверенный директором и круглой печатью школы', isCompleted: false },
-          { id: 'sch-doc-2', title: 'Оформить медицинскую справку формы 075/у со снимком флюорографии и картой прививок 063/у', isCompleted: false },
-          { id: 'sch-doc-3', title: 'Подготовить нотариальную копию свидетельства о рождении / удостоверения с ИИН и 4 фото 3х4', isCompleted: false },
-          { id: 'sch-doc-4', title: 'Собрать оригиналы и копии дипломов олимпиад и конкурсов для портфолио', isCompleted: profile.olympiadLevel !== 'none' },
-        ],
-      },
-      {
-        id: 'step-school-application',
-        title: `Подача заявления в ${schoolName}`,
-        category: 'deadlines',
-        timeFrame: '3-6_months',
-        targetDate: deadline,
-        description: `Регистрация на конкурсный отбор через ${portal}.`,
-        isKeyMilestone: true,
-        guidanceTip: 'После онлайн-подачи обязательно сохраните расписку о приёме документов и экзаменационный пропуск.',
-        subtasks: [
-          ...targetUniSubtasks,
-          { id: 'sch-app-1', title: `Зарегистрироваться в электронной приёмной комиссии ${schoolName}`, isCompleted: false },
-          { id: 'sch-app-2', title: 'Подать заявку на грантовое обучение («Өркен» / стипендиальный фонд)', isCompleted: false },
-          { id: 'sch-app-3', title: 'Получить посадочный талон с датой, аудиторией и временем очного экзамена', isCompleted: false },
-        ],
-      },
-      {
-        id: 'step-school-final',
-        title: 'Экзаменационный тур и зачисление',
-        category: 'deadlines',
-        timeFrame: 'final',
-        targetDate: 'Апрель - Май 2027',
-        description: 'Участие в очном экзамене, апелляция (при необходимости) и оформление приказа о зачислении.',
-        isKeyMilestone: true,
-        guidanceTip: 'В день экзамена возьмите оригинал свидетельства/удостоверения, пропуск и 2 гелевые ручки чёрного цвета.',
-        subtasks: [
-          { id: 'sch-fin-1', title: 'Явка на очный экзаменационный тур в назначенную дату', isCompleted: false },
-          { id: 'sch-fin-2', title: 'Проверить результаты в протоколе республиканской приёмной комиссии', isCompleted: false },
-          { id: 'sch-fin-3', title: 'Предоставить оригиналы документов в приёмную комиссию и подписать договор', isCompleted: false },
-        ],
-      },
-    ];
+  // The year in the profile has already begun: say so instead of silently planning for a past autumn.
+  if (cal.monthsLeft <= 0) {
+    steps.unshift({
+      id: 'step-year',
+      title: `Приём ${year} года уже прошёл`,
+      category: 'deadlines',
+      timeFrame: 'immediate',
+      targetDate: ASAP,
+      description: `В профиле указан ${year} год поступления. Если вы поступаете позже, поменяйте год — сроки в плане пересчитаются.`,
+      isKeyMilestone: true,
+      guidanceTip: 'Некоторые заведения ведут дополнительный набор — спросите об этом в приёмной комиссии.',
+      subtasks: [{ id: 'year-1', title: 'Указать в профиле год, в котором вы будете поступать', isCompleted: false }],
+    });
   }
+  return steps;
+}
 
-  // -------------------------------------------------------------------------
-  // 2. COLLEGE TRACK (AITU College, КБТУ Колледж, Политех, Seneca, etc.)
-  // -------------------------------------------------------------------------
-  if (targetCategory === 'college') {
-    const collegeName = primaryTarget?.shortName || 'Высший колледж';
-    const isCanada = primaryTarget?.region === 'usa_canada';
-    const deadline = primaryTarget?.regularDeadline || 'Август 2027';
+// --- A school or a lyceum
 
-    return [
-      {
-        id: 'step-college-academic',
-        title: 'Аттестат и средний балл (GPA) для конкурса грантов',
-        category: 'exams',
-        timeFrame: 'immediate',
-        targetDate: 'Март - Май 2027',
-        description: 'Отбор на государственные гранты ТиПО и в престижные колледжи проводится по среднему баллу аттестата.',
-        isKeyMilestone: true,
-        guidanceTip: 'Чтобы повысить шансы на грант в IT и политехнических специальностях, держите средний балл аттестата не ниже 4.6–4.8.',
-        templateAvailable: true,
-        subtasks: [
-          { id: 'col-ac-1', title: 'Повысить и зафиксировать средний балл аттестата за 9/11 класс выше 4.7', isCompleted: false },
-          { id: 'col-ac-2', title: 'Сфокусироваться на профильных дисциплинах: алгебра, геометрия, физика, информатика', isCompleted: false },
-          ...(isCanada ? [{ id: 'col-ac-3', title: 'Сдать IELTS Academic на 6.0+ или Duolingo 105+ для зачисления в Канаду', isCompleted: profile.hasIelts }] : []),
-        ],
-      },
-      {
-        id: 'step-college-docs',
-        title: 'Пакет документов для зачисления в колледж',
-        category: 'documents',
-        timeFrame: '1-2_months',
-        targetDate: 'Июнь - Июль 2027',
-        description: 'Формирование пакета документов для подачи на платформе eGov или в приёмную комиссию колледжа.',
-        isKeyMilestone: false,
-        guidanceTip: 'Аттестат об окончании 9 или 11 класса выдаётся в конце июня — сразу заказывайте нотариальные копии.',
-        templateAvailable: true,
-        subtasks: [
-          { id: 'col-doc-1', title: 'Получить подлинник аттестата об основном среднем (9 кл.) или общем среднем образовании с приложением', isCompleted: false },
-          { id: 'col-doc-2', title: 'Пройти медосмотр и получить справку 075/у со снимком флюорографии и карту прививок 063/у', isCompleted: false },
-          { id: 'col-doc-3', title: 'Подготовить удостоверение личности / свидетельство с ИИН и 4 фото 3х4', isCompleted: false },
-          { id: 'col-doc-4', title: 'Оформить заявку на получение места в студенческом общежитии', isCompleted: false },
-        ],
-      },
-      {
-        id: 'step-college-grants',
-        title: `Подача на госгрант ТиПО и в ${collegeName}`,
-        category: 'deadlines',
-        timeFrame: '3-6_months',
-        targetDate: deadline,
-        description: 'Участие в распределении государственного образовательного заказа ТиПО (100% покрытие, стипендия, проезд).',
-        isKeyMilestone: true,
-        guidanceTip: 'При подаче на ТиПО можно указать до 4 специальностей или колледжей в порядке приоритета.',
-        subtasks: [
-          ...targetUniSubtasks,
-          { id: 'col-gr-1', title: `Подать заявку через eGov / SmartNation в ${collegeName} на грантовое место`, isCompleted: false },
-          { id: 'col-gr-2', title: 'Пройти профильное собеседование или психометрический тест при колледже', isCompleted: false },
-          { id: 'col-gr-3', title: 'Проверить списки обладателей государственных грантов ТиПО в августе', isCompleted: false },
-        ],
-      },
-      {
-        id: 'step-college-pathway',
-        title: 'Сквозная программа 2+2 (Колледж → Университет)',
-        category: 'deadlines',
-        timeFrame: 'final',
-        targetDate: 'Сентябрь 2027',
-        description: 'Фиксация индивидуального плана перезачета кредитов для перехода на 2–3 курс университета-партнера без общего ЕНТ.',
-        isKeyMilestone: true,
-        guidanceTip: 'Учёба в колледже при университете (AITU, КБТУ, AlmaU) позволяет сэкономить 1–2 года на получении степени бакалавра.',
-        subtasks: [
-          { id: 'col-pw-1', title: 'Утвердить учебный план сквозной подготовки с академическим куратором программы', isCompleted: false },
-          { id: 'col-pw-2', title: 'Подключиться к лабораториям университета и проектам Astana Hub / индустриальным партнерам', isCompleted: false },
-          ...(isCanada ? [{ id: 'col-pw-3', title: 'Оформить разрешение на учёбу (Study Permit) и Co-op Work Permit для Канады', isCompleted: false }] : []),
-        ],
-      },
-    ];
-  }
-
-  // -------------------------------------------------------------------------
-  // 3. UNIVERSITY TRACK (Or general roadmap)
-  // -------------------------------------------------------------------------
-  const primaryUniName = primaryTarget?.shortName;
-
-  const steps: RoadmapStep[] = [
+function schoolPlan(profile: ApplicantProfile, c: Context, cal: Calendar, primary: University | null): RoadmapStep[] {
+  const name = primary ? uniShort(primary) : '';
+  const policy = primary?.admissions?.testPolicy || '';
+  const described = /[а-яё]/i.test(policy) ? policy : '';
+  return [
     {
-      id: 'step-exams',
-      title: primaryUniName
-        ? `Стандартизированные экзамены для ${primaryUniName}`
-        : 'Стандартизированные экзамены (IELTS / SAT / ЕНТ)',
+      id: 'step-school-exams',
+      title: name ? `Вступительные экзамены в ${name}` : 'Вступительные экзамены в школу',
       category: 'exams',
       timeFrame: 'immediate',
-      targetDate: is11th ? 'Октябрь - Ноябрь 2026' : 'Весна 2027',
-      description: primaryTarget
-        ? `Требования ${primaryTarget.shortName}: IELTS от ${primaryTarget.minIelts || '—'}, SAT от ${primaryTarget.minSat || '—'}, ЕНТ от ${primaryTarget.minUnt || '—'}.`
-        : 'Закрытие главного формального барьера для участия во всех стипендиальных конкурсах.',
+      targetDate: cal.span(-8, -5),
+      description: described ? `Как проходит отбор: ${described.charAt(0).toLowerCase()}${described.slice(1)}.` : 'Школы и лицеи проводят собственные экзамены — обычно математика, язык обучения и английский.',
       isKeyMilestone: true,
-      guidanceTip: 'Сдача IELTS на 7.0+ и SAT на 1420+ автоматически переводит ваши заявки из очереди рассмотрения в приоритетный пул.',
+      guidanceTip: 'Задания прошлых лет и образцы тестов школы обычно публикуют на своих сайтах — начните с них.',
       templateAvailable: true,
       subtasks: [
-        { id: 'ex-1', title: profile.hasIelts ? `Подтвердить отправку официального TRF IELTS (${profile.ieltsScore}) в целевые университеты` : 'Зарегистрироваться на тест IELTS Academic и пройти 4 полных пробных теста (Mock)', isCompleted: profile.hasIelts },
-        { id: 'ex-2', title: profile.hasSat ? `Проверить привязку аккаунта CollegeBoard к порталу вузов` : 'Сдать Digital SAT (целевой ориентир 1450+ для зарубежных грантов и NU)', isCompleted: profile.hasSat },
-        { id: 'ex-3', title: profile.hasUnt ? `Сохранить электронный сертификат ЕНТ (${profile.untScore} баллов) с QR-кодом` : 'Зарегистрироваться на пробное тестирование Национального центра тестирования (ЕНТ)', isCompleted: profile.hasUnt },
-      ]
+        { id: 'sch-ex-1', title: `Узнать формат и предметы экзамена на сайте ${name || 'школы'}`, isCompleted: false },
+        { id: 'sch-ex-2', title: 'Решить задания прошлых лет или образцы тестов', isCompleted: false },
+        { id: 'sch-ex-3', title: 'Написать один пробный тест на время — как на настоящем экзамене', isCompleted: false },
+      ],
     },
     {
-      id: 'step-docs',
-      title: 'Академический пакет документов и справки',
+      id: 'step-school-docs',
+      title: 'Документы для школы',
       category: 'documents',
       timeFrame: '1-2_months',
-      targetDate: 'Ноябрь - Декабрь 2026',
-      description: 'Сбор официальных транскриптов с оценками за 9–11 классы и справок для финансовой помощи.',
+      targetDate: cal.span(-7, -5),
+      description: 'Список документов у каждой школы свой — сверьте его на официальном сайте.',
       isKeyMilestone: false,
-      guidanceTip: 'Для итальянских и европейских стипендий (Bocconi ISU, EDISU) справки о доходах (2-НДФЛ) и состав семьи требуют апостиля и перевода — начните сбор заранее.',
+      guidanceTip: 'Медицинские справки делайте заранее: перед окончанием приёма в поликлиниках очереди.',
       templateAvailable: true,
       subtasks: [
-        { id: 'doc-1', title: 'Запросить в школьной канцелярии официальный транскрипт с печатью директора на двух языках (каз/рус и англ)', isCompleted: false },
-        { id: 'doc-2', title: 'Получить подтвержденные рекомендации от 2 профильных учителей (математика/информатика + английский)', isCompleted: false },
-        { id: 'doc-3', title: 'Собрать справки о доходах родителей (справка с места работы, форма 2-НДФЛ) для подачи на стипендии', isCompleted: false },
-        { id: 'doc-4', title: 'Оцифровать грамоты и дипломы олимпиад в единый PDF-архив портфолио', isCompleted: profile.olympiadLevel !== 'none' }
-      ]
+        { id: 'sch-doc-1', title: 'Получить табель с оценками за прошлый учебный год', isCompleted: false },
+        { id: 'sch-doc-2', title: 'Оформить медицинские документы, которые просит школа (обычно справка 075/у и карта прививок)', isCompleted: false },
+        { id: 'sch-doc-3', title: 'Подготовить свидетельство о рождении или удостоверение личности и фото', isCompleted: false },
+        { id: 'sch-doc-4', title: 'Собрать дипломы олимпиад и конкурсов, если они есть', isCompleted: knows(profile, 'olympiadLevel') && profile.olympiadLevel !== 'none' },
+      ],
     },
     {
-      id: 'step-essay',
-      title: 'Мотивационное эссе (Personal Statement & SOP)',
-      category: 'essay',
-      timeFrame: '1-2_months',
-      targetDate: 'Декабрь 2026',
-      description: 'Ключевой фактор дифференциации: почему именно эта специальность, чего вы хотите достичь и какую пользу принесете обществу.',
-      isKeyMilestone: true,
-      guidanceTip: 'Избегайте банальных фраз вроде "Я люблю программировать с детства". Покажите конкретную решенную проблему, проект или преодоленный вызов.',
-      templateAvailable: true,
-      subtasks: [
-        { id: 'ess-1', title: 'Сформулировать личную "искру" (The Hook): личный опыт, вдохновивший на изучение ' + targetMajorTitle, isCompleted: false },
-        { id: 'ess-2', title: 'Написать первый драфт эссе по структуре: Проблема -> Исследование -> Проект -> Почему именно этот вуз', isCompleted: false },
-        { id: 'ess-3', title: 'Провести вычитку с ментором или носителем языка на логику и стиль', isCompleted: false }
-      ]
-    },
-    {
-      id: 'step-deadlines',
-      title: 'Подача заявок на ранние дедлайны и гранты',
+      id: 'step-school-application',
+      title: name ? `Подача заявления в ${name}` : 'Подача заявления',
       category: 'deadlines',
       timeFrame: '3-6_months',
-      targetDate: 'Январь - Март 2027',
-      description: 'Отправка пакетов документов на платформы вузов (Common App, портал NU, Tempus Hungaricum, KAIST Portal).',
+      targetDate: primary?.regularDeadline || cal.span(-6, -4),
+      description: 'Заявление подают на сайте школы или в приёмной. Сроки вашего списка — в задачах ниже.',
       isKeyMilestone: true,
-      guidanceTip: 'Не ждите последнего дня дедлайна — серверы приемных комиссий часто перегружены за 6 часов до закрытия.',
+      guidanceTip: 'После подачи сохраните подтверждение и пропуск на экзамен.',
       subtasks: [
-        ...targetUniSubtasks,
-        { id: 'dl-1', title: 'Подать заявку на грантовую программу Stipendium Hungaricum (дедлайн 15 января)', isCompleted: false },
-        { id: 'dl-2', title: 'Завершить регистрацию в личных кабинетах абитуриента Nazarbayev University и KAIST', isCompleted: false },
-        { id: 'dl-3', title: 'Подать финансовую заявку на стипендию ISU Bocconi / Financial Aid package', isCompleted: false }
-      ]
+        ...targetSubtasks(c.targets),
+        ...(c.targets.length ? [] : [{ id: 'dl-0', title: 'Добавить в свой список школы, которые вам интересны', isCompleted: false }]),
+        { id: 'sch-app-2', title: 'Узнать про гранты, скидки и стипендии школы и подать на них заявку', isCompleted: false },
+        { id: 'sch-app-3', title: 'Сохранить подтверждение подачи и пропуск на экзамен', isCompleted: false },
+      ],
     },
     {
-      id: 'step-kz-grants',
-      title: 'Конкурс государственных грантов РК (МНВО)',
+      id: 'step-school-final',
+      title: 'Экзамен и зачисление',
       category: 'deadlines',
       timeFrame: 'final',
-      targetDate: '13 - 20 июля 2027',
-      description: 'Подача заявления на распределение образовательных грантов Республики Казахстан через портал eGov.',
+      targetDate: cal.span(-5, -3),
+      description: 'После экзамена школа публикует результаты и приглашает оформить документы.',
       isKeyMilestone: true,
-      guidanceTip: 'В списке из 4 вузов на грант ставьте первым приоритетом вуз вашей мечты (напр., AITU или SDU), вторым и третьим — надежные региональные и профильные вузы.',
+      guidanceTip: 'В день экзамена возьмите документ, удостоверяющий личность, пропуск и запасную ручку.',
       subtasks: [
-        { id: 'kz-1', title: 'Сдать основную сессию ЕНТ (май - июнь) и получить финальный электронный сертификат', isCompleted: false },
-        { id: 'kz-2', title: 'Выбрать 4 комбинации ВУЗ + образовательная программа для участия в конкурсе грантов', isCompleted: false },
-        { id: 'kz-3', title: 'Подать заявку через eGov с ЭЦП в период 13–20 июля', isCompleted: false }
-      ]
-    }
+        { id: 'sch-fin-1', title: 'Прийти на экзамен с документом и пропуском', isCompleted: false },
+        { id: 'sch-fin-2', title: 'Посмотреть результаты на сайте школы', isCompleted: false },
+        { id: 'sch-fin-3', title: 'Принести оригиналы документов и подписать договор', isCompleted: false },
+      ],
+    },
   ];
+}
+
+// --- A college
+
+function collegePlan(profile: ApplicantProfile, c: Context, cal: Calendar, primary: University | null): RoadmapStep[] {
+  const name = primary ? uniShort(primary) : 'колледж';
+  const foreign = Boolean(primary && primary.region !== 'kazakhstan');
+  const canada = primary?.region === 'usa_canada';
+  const hasIelts = knows(profile, 'english') && profile.hasIelts;
+  return [
+    {
+      id: 'step-college-academic',
+      title: 'Средний балл аттестата',
+      category: 'exams',
+      timeFrame: 'immediate',
+      targetDate: cal.span(-6, -3),
+      description: foreign ? 'Зарубежные колледжи смотрят на оценки и на уровень английского.' : 'В колледжи Казахстана принимают по конкурсу среднего балла аттестата — ЕНТ не нужен.',
+      isKeyMilestone: true,
+      guidanceTip: 'На творческие специальности сдают творческий экзамен; на медицинские и педагогические обычно есть дополнительное испытание. Условия публикует сам колледж.',
+      templateAvailable: true,
+      subtasks: [
+        { id: 'col-ac-1', title: 'Подтянуть оценки до конца учебного года: в конкурсе участвует средний балл аттестата', isCompleted: false },
+        { id: 'col-ac-2', title: c.subjects.length ? `Уделить внимание предметам вашего направления: ${c.subjects.join(', ')}` : 'Выбрать специальность — от неё зависит, какие предметы важнее', isCompleted: false },
+        { id: 'col-ac-4', title: `Узнать на сайте колледжа, есть ли по вашей специальности экзамен, творческий конкурс или тестирование`, isCompleted: false },
+        ...(foreign ? [{ id: 'col-ac-3', title: `Сдать тест по английскому, который принимает колледж${primary && primary.minIelts > 0 ? ` (ориентир — IELTS от ${primary.minIelts})` : ''}`, isCompleted: hasIelts }] : []),
+      ],
+    },
+    {
+      id: 'step-college-docs',
+      title: 'Документы для колледжа',
+      category: 'documents',
+      timeFrame: '1-2_months',
+      targetDate: cal.span(-3, -2),
+      description: 'Документы подают через eGov или в приёмной комиссии колледжа.',
+      isKeyMilestone: false,
+      guidanceTip: 'Аттестат выдают в июне — заранее узнайте, принимает ли ваш колледж документы онлайн.',
+      templateAvailable: true,
+      subtasks: [
+        { id: 'col-doc-1', title: 'Получить аттестат (свидетельство) за 9 или 11 класс с приложением', isCompleted: false },
+        { id: 'col-doc-2', title: 'Пройти медосмотр и получить справку 075/у', isCompleted: false },
+        { id: 'col-doc-3', title: 'Подготовить удостоверение личности или свидетельство о рождении и 4 фото 3×4', isCompleted: false },
+        { id: 'col-doc-4', title: 'Если нужно общежитие — подать заявление на место вместе с документами', isCompleted: false },
+      ],
+    },
+    {
+      id: 'step-college-grants',
+      title: foreign ? `Подача документов в ${name}` : 'Подача документов и конкурс на бесплатное место',
+      category: 'deadlines',
+      timeFrame: '3-6_months',
+      targetDate: primary?.regularDeadline || cal.span(-3, -1),
+      description: foreign
+        ? 'У зарубежного колледжа свой сайт подачи и свои сроки — они указаны в задачах ниже.'
+        : 'Бесплатные места (государственный образовательный заказ) распределяют по конкурсу аттестатов.',
+      isKeyMilestone: true,
+      guidanceTip: foreign ? 'Не откладывайте подачу на последний день: сайты приёмных комиссий перед сроком часто перегружены.' : 'В заявлении можно указать несколько специальностей по приоритету — правила текущего года уточните в приёмной комиссии.',
+      subtasks: [
+        ...targetSubtasks(c.targets),
+        ...(c.targets.length ? [] : [{ id: 'dl-0', title: 'Добавить в свой список колледжи, которые вам интересны', isCompleted: false }]),
+        ...(foreign ? [] : [{ id: 'col-gr-1', title: `Подать заявление в ${name} — через eGov или в приёмной комиссии`, isCompleted: false }]),
+        { id: 'col-gr-2', title: 'Пройти экзамен, творческий конкурс или собеседование, если они есть по вашей специальности', isCompleted: false },
+        { id: 'col-gr-3', title: foreign ? 'Дождаться решения и подтвердить место' : 'Проверить списки получивших бесплатное место на сайте колледжа', isCompleted: false },
+      ],
+    },
+    {
+      id: 'step-college-pathway',
+      title: 'Зачисление и начало учёбы',
+      category: 'deadlines',
+      timeFrame: 'final',
+      targetDate: cal.span(-1, 0),
+      description: 'После зачисления остаётся оформить документы и узнать, как устроена учёба.',
+      isKeyMilestone: true,
+      guidanceTip: 'Если потом планируете идти в вуз, спросите, с какими университетами у колледжа есть сокращённые программы.',
+      subtasks: [
+        { id: 'col-pw-1', title: 'Принести оригиналы документов и подписать договор', isCompleted: false },
+        { id: 'col-pw-2', title: 'Узнать расписание, условия стипендии и общежития', isCompleted: false },
+        ...(canada ? [{ id: 'col-pw-3', title: 'Оформить разрешение на учёбу в Канаде (Study Permit)', isCompleted: false }] : []),
+      ],
+    },
+  ];
+}
+
+// --- A university
+
+function universityPlan(profile: ApplicantProfile, c: Context, cal: Calendar, primary: University | null): RoadmapStep[] {
+  const hasIelts = knows(profile, 'english') && profile.hasIelts;
+  const hasSat = knows(profile, 'exams') && profile.hasSat;
+  const hasUnt = knows(profile, 'exams') && profile.hasUnt;
+  const awards = knows(profile, 'olympiadLevel') && profile.olympiadLevel !== 'none';
+  const own = targetSubtasks(c.targets);
+
+  // More than a school year and a half ahead: grades, subjects and achievements come before any application.
+  if (cal.monthsLeft > 20) {
+    return [
+      {
+        id: 'step-foundation',
+        title: 'Оценки и предметы вашего направления',
+        category: 'exams',
+        timeFrame: 'immediate',
+        targetDate: 'этот учебный год',
+        description: 'До подачи документов больше года. Сейчас важнее всего оценки и знания по предметам, которые понадобятся для поступления.',
+        isKeyMilestone: true,
+        guidanceTip: c.kz ? 'Профильные предметы ЕНТ зависят от специальности — чем раньше вы их знаете, тем проще готовиться.' : 'Зарубежные вузы смотрят оценки за несколько лет, а не только за выпускной класс.',
+        subtasks: [
+          {
+            id: 'fnd-1',
+            title: c.subjects.length ? `Держать высокие оценки по предметам: ${c.subjects.join(', ')}` : 'Выбрать в профиле сферы, которые вам интересны, — от них зависят нужные предметы',
+            isCompleted: false,
+          },
+          ...(c.usesUnt
+            ? [
+                {
+                  id: 'fnd-2',
+                  title: c.pair
+                    ? `Запомнить свои профильные предметы ЕНТ: ${c.pair} (сверьте с перечнем на testcenter.kz)`
+                    : c.creative
+                      ? 'Узнать программу творческих экзаменов: на творческие специальности их сдают в вузе вместо профильных предметов ЕНТ'
+                      : 'Узнать на testcenter.kz, какие профильные предметы ЕНТ нужны для вашей специальности',
+                  isCompleted: false,
+                },
+              ]
+            : []),
+          ...(c.needsCertificate ? [{ id: 'fnd-3', title: 'Заниматься английским регулярно: к выпускному классу нужен уверенный уровень (B2)', isCompleted: hasIelts }] : []),
+        ],
+      },
+      {
+        id: 'step-activities',
+        title: 'Олимпиады, конкурсы и свои проекты',
+        category: 'extracurricular',
+        timeFrame: '3-6_months',
+        targetDate: 'в течение года',
+        description: 'Достижения по своему направлению помогают получить грант и выделяют вас среди абитуриентов с такими же оценками.',
+        isKeyMilestone: false,
+        guidanceTip: 'Одно дело, доведённое до результата, ценится больше десяти участий «для галочки».',
+        subtasks: [
+          { id: 'act-1', title: 'Выбрать одну олимпиаду или конкурс по своему направлению (раздел «Олимпиады»)', isCompleted: awards },
+          { id: 'act-2', title: 'Сделать один проект или исследование на тему, которая вам интересна', isCompleted: false },
+          { id: 'act-3', title: 'Сразу записывать достижения в портфолио — потом трудно вспомнить даты и найти подтверждения', isCompleted: false },
+        ],
+      },
+      {
+        id: 'step-shortlist',
+        title: 'Знакомство с учебными заведениями',
+        category: 'deadlines',
+        timeFrame: 'final',
+        targetDate: 'до выпускного класса',
+        description: 'Список можно менять сколько угодно — он нужен, чтобы понимать требования заранее.',
+        isKeyMilestone: true,
+        guidanceTip: 'Сравнивайте не только названия: смотрите стоимость, гранты, язык обучения и город.',
+        subtasks: [
+          { id: 'dl-0', title: 'Добавить в свой список 3–5 заведений из «Подбора»', isCompleted: c.targets.length >= 3 },
+          { id: 'sl-2', title: 'Посмотреть требования и стоимость на их официальных сайтах', isCompleted: false },
+          { id: 'sl-3', title: 'Сходить на день открытых дверей или онлайн-встречу с приёмной комиссией', isCompleted: false },
+        ],
+      },
+    ];
+  }
+
+  const steps: RoadmapStep[] = [];
+
+  // Exams — only those the chosen way really asks for
+  const exams: RoadmapSubtask[] = [];
+  if (c.usesUnt) {
+    exams.push(
+      hasUnt
+        ? { id: 'ex-3', title: `Сохранить сертификат ЕНТ (${profile.untScore} баллов) — он понадобится при подаче заявления`, isCompleted: true }
+        : { id: 'ex-3', title: 'Узнать даты ЕНТ и записаться на сайте testcenter.kz', isCompleted: false },
+    );
+    exams.push({
+      id: 'ex-4',
+      title: c.pair
+        ? `Решать пробные тесты ЕНТ по профильным предметам: ${c.pair}`
+        : c.creative
+          ? 'Узнать программу и даты творческих экзаменов на сайте вуза и начать подготовку (портфолио, рисунок, прослушивание)'
+          : 'Уточнить на testcenter.kz профильные предметы ЕНТ для вашей специальности и решать пробные тесты',
+      isCompleted: false,
+    });
+  }
+  if (c.needsCertificate) {
+    exams.push(
+      hasIelts
+        ? { id: 'ex-1', title: `Проверить, что IELTS ${profile.ieltsScore} проходит пороги заведений из вашего списка`, isCompleted: true }
+        : { id: 'ex-1', title: 'Записаться на IELTS (или другой тест, который принимает ваш вуз) и пройти 2–3 пробных теста', isCompleted: false },
+    );
+  }
+  if (c.usesSat) {
+    exams.push(
+      hasSat
+        ? { id: 'ex-2', title: `Отправить результат SAT (${profile.satScore}) в выбранные вузы`, isCompleted: true }
+        : { id: 'ex-2', title: c.satRequired ? 'Записаться на ближайшую дату SAT — в вашем списке он обязателен' : 'Узнать, нужен ли SAT вашим вузам; если да — записаться на ближайшую дату', isCompleted: false },
+    );
+  }
+  if (!exams.length) exams.push({ id: 'ex-0', title: 'Узнать на официальных сайтах выбранных заведений, какие экзамены нужны', isCompleted: false });
+  const examNames = [c.needsCertificate && 'английский', c.usesSat && 'SAT', c.usesUnt && 'ЕНТ'].filter(Boolean).join(', ');
+  steps.push({
+    id: 'step-exams',
+    title: !c.abroad && c.usesUnt && !c.needsCertificate ? 'ЕНТ и профильные предметы' : examNames ? `Экзамены: ${examNames}` : 'Экзамены',
+    category: 'exams',
+    timeFrame: 'immediate',
+    targetDate: c.abroad ? cal.span(-12, -8) : cal.span(-8, -2),
+    description: primary ? requirementLine(primary) : c.abroad ? 'Результаты экзаменов нужны к срокам подачи документов — у зарубежных вузов они наступают за полгода и более до начала учёбы.' : 'В вузы Казахстана и на государственный грант поступают по результатам ЕНТ.',
+    isKeyMilestone: true,
+    guidanceTip: c.abroad
+      ? 'Сроки подачи на стипендии часто раньше основных — результаты экзаменов нужны к ним.'
+      : 'Профильные предметы ЕНТ зависят от специальности. Сверьте свою пару с актуальным перечнем на testcenter.kz до регистрации.',
+    templateAvailable: true,
+    subtasks: exams,
+  });
+
+  // Documents
+  if (c.abroad) {
+    steps.push({
+      id: 'step-docs',
+      title: 'Документы для зарубежных вузов',
+      category: 'documents',
+      timeFrame: '1-2_months',
+      targetDate: cal.span(-12, -9),
+      description: 'Зарубежным вузам нужны оценки за несколько лет с переводом и рекомендации учителей — на подготовку уходит несколько недель.',
+      isKeyMilestone: false,
+      guidanceTip: 'Переводы и заверение занимают время — начните за два-три месяца до первого срока подачи.',
+      templateAvailable: true,
+      subtasks: [
+        { id: 'doc-1', title: 'Попросить в школе выписку оценок за 9–11 классы с печатью и сделать её перевод', isCompleted: false },
+        { id: 'doc-2', title: `Попросить рекомендации у одного-двух учителей${c.subjects.length ? ` — лучше по предметам вашего направления (${c.subjects.slice(0, 2).join(', ')})` : ''}`, isCompleted: false },
+        ...(profile.budgetTier === 'grant_only' || profile.budgetTier === 'up_to_5k' ? [{ id: 'doc-3', title: 'Собрать документы о доходах семьи с переводом — их просят при заявке на финансовую помощь', isCompleted: false }] : []),
+        { id: 'doc-4', title: 'Собрать дипломы и грамоты в один файл', isCompleted: awards },
+      ],
+    });
+  } else {
+    steps.push({
+      id: 'step-docs',
+      title: 'Документы для приёмной комиссии',
+      category: 'documents',
+      timeFrame: '3-6_months',
+      targetDate: cal.span(-3, -1),
+      description: 'Список документов у вузов Казахстана почти одинаковый; оригиналы понадобятся при зачислении.',
+      isKeyMilestone: false,
+      guidanceTip: 'Медицинскую справку 075/у делайте заранее: летом в поликлиниках очереди.',
+      templateAvailable: true,
+      subtasks: [
+        { id: 'doc-kz-1', title: 'Получить аттестат с приложением (выдают после выпускных экзаменов)', isCompleted: false },
+        { id: 'doc-kz-2', title: 'Оформить медицинскую справку 075/у', isCompleted: false },
+        { id: 'doc-kz-3', title: 'Сделать фото 3×4 и проверить срок действия удостоверения личности', isCompleted: false },
+        { id: 'doc-4', title: 'Собрать дипломы и грамоты — часть вузов учитывает их при зачислении и скидках', isCompleted: awards },
+      ],
+    });
+  }
+
+  // The essay — only where it is asked for
+  if (c.abroad) {
+    steps.push({
+      id: 'step-essay',
+      title: 'Мотивационное письмо (эссе)',
+      category: 'essay',
+      timeFrame: '1-2_months',
+      targetDate: cal.span(-11, -9),
+      description: 'В эссе вуз хочет увидеть вас, а не список достижений: почему вы выбрали это направление и что уже для этого сделали.',
+      isKeyMilestone: true,
+      guidanceTip: 'Не пишите общих фраз вроде «с детства мечтал об этой профессии». Расскажите один конкретный случай: что вы сделали, что поняли и почему после этого выбрали своё направление.',
+      templateAvailable: true,
+      subtasks: [
+        { id: 'ess-1', title: `Выбрать историю для начала: случай из жизни, после которого вы выбрали ${c.direction ? `направление «${c.direction}»` : 'своё направление'}`, isCompleted: false },
+        { id: 'ess-2', title: 'Написать первый черновик: что произошло → что вы сделали → чему научились → почему этот вуз', isCompleted: false },
+        { id: 'ess-3', title: 'Дать прочитать учителю или человеку, который хорошо знает язык, и переписать', isCompleted: false },
+      ],
+    });
+  }
+
+  // Applications
+  steps.push({
+    id: 'step-deadlines',
+    title: c.abroad ? 'Подача документов в выбранные заведения' : 'Выбор вузов и специальностей',
+    category: 'deadlines',
+    timeFrame: '3-6_months',
+    targetDate: c.abroad ? cal.span(-10, -5) : cal.span(-8, -3),
+    description: c.abroad
+      ? 'У каждого вуза свой срок и свой сайт для подачи. Сроки вашего списка — в задачах ниже и в разделе «Дедлайны».'
+      : 'Определитесь со списком до лета: от него зависят профильные предметы ЕНТ и заявка на грант.',
+    isKeyMilestone: true,
+    guidanceTip: 'Не откладывайте подачу на последний день: сайты приёмных комиссий перед сроком часто перегружены.',
+    subtasks: [
+      ...own,
+      ...(own.length ? [] : [{ id: 'dl-0', title: 'Добавить в свой список 3–5 учебных заведений из «Подбора»', isCompleted: false }]),
+      ...(c.abroad
+        ? [
+            { id: 'dl-a1', title: 'Создать личные кабинеты на сайтах выбранных вузов (или в общей системе подачи страны)', isCompleted: false },
+            { id: 'dl-a2', title: 'Проверить у каждого вуза срок подачи на стипендию — он часто раньше основного', isCompleted: false },
+          ]
+        : [
+            { id: 'dl-k1', title: 'Сравнить свой балл с проходными прошлого года по вашим специальностям (их публикуют вузы и МНВО)', isCompleted: false },
+            { id: 'dl-k2', title: 'Сходить на день открытых дверей или написать в приёмную комиссию', isCompleted: false },
+          ]),
+    ],
+  });
+
+  // The state grant of Kazakhstan
+  if (c.kz) {
+    steps.push({
+      id: 'step-kz-grants',
+      title: 'Конкурс на государственный грант (Казахстан)',
+      category: 'deadlines',
+      timeFrame: 'final',
+      targetDate: cal.span(-2, -2),
+      description: 'Заявление на грант подают после основного ЕНТ через eGov. В прошлом цикле приём шёл 13–20 июля — точные даты нового года публикует МНВО.',
+      isKeyMilestone: true,
+      guidanceTip: 'Первым ставьте вариант, куда хотите больше всего, следом — те, где ваш балл выше прошлогоднего проходного.',
+      subtasks: [
+        { id: 'kz-1', title: 'Сдать основное ЕНТ и получить сертификат', isCompleted: false },
+        { id: 'kz-2', title: 'Выбрать специальности и вузы для заявки на грант (сколько можно указать — в правилах текущего года)', isCompleted: false },
+        { id: 'kz-3', title: 'Подать заявление на грант через eGov в сроки приёма', isCompleted: false },
+      ],
+    });
+  }
 
   return steps;
 }
 
-// 4. Next Immediate Action Resolver
+// ---------------------------------------------------------------------------
+// 4. The next thing to do
+
 export function getNextAction(roadmap: RoadmapStep[]) {
-  // Find the first uncompleted subtask in the roadmap
   for (const step of roadmap) {
-    const uncompletedSubtask = step.subtasks.find(st => !st.isCompleted);
-    if (uncompletedSubtask) {
+    const open = step.subtasks.find((st) => !st.isCompleted);
+    if (open) {
       return {
         stepId: step.id,
         stepTitle: step.title,
-        taskTitle: uncompletedSubtask.title,
-        taskId: uncompletedSubtask.id,
+        taskTitle: open.title,
+        taskId: open.id,
         category: step.category,
         deadline: step.targetDate,
         guidanceTip: step.guidanceTip,
         totalTasks: step.subtasks.length,
-        completedTasks: step.subtasks.filter(st => st.isCompleted).length,
+        completedTasks: step.subtasks.filter((st) => st.isCompleted).length,
       };
     }
   }
-
-  // All completed
   return {
     stepId: 'completed',
-    stepTitle: 'Все ключевые задачи выполнены!',
-    taskTitle: 'Проверить почту приемных комиссий и ожидать официальных решений',
+    stepTitle: 'Все задачи плана выполнены',
+    taskTitle: 'Следить за письмами приёмных комиссий и ждать решений',
     taskId: 'finish',
-    category: 'deadlines',
-    deadline: 'Август 2027',
-    guidanceTip: 'Поздравляем! Ваш маршрут полностью сформирован и запущен.',
+    category: 'deadlines' as const,
+    deadline: '',
+    guidanceTip: 'Вы прошли весь план. Если что-то изменится — год, список заведений или направление, — план пересчитается.',
     totalTasks: 1,
     completedTasks: 1,
   };

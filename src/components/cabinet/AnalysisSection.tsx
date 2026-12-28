@@ -1,8 +1,11 @@
+import { uniShort, uniName } from '../../utils/uniName';
+import { localCost } from '../../utils/money';
 import React, { useMemo, useState } from 'react';
 import { Plus, GitCompare, ChevronDown, ChevronRight, Trash2, CheckCircle2, AlertTriangle, HelpCircle, ExternalLink, ListChecks, Calendar, ArrowRight, Info } from 'lucide-react';
 import type { ApplicantProfile, NavTarget, University, UploadedDocument } from '../../types';
 import { analyzeUniversity, type Completeness, type UniversityAnalysis } from '../../utils/profileInsights';
 import { DOCUMENT_CHECKLIST } from '../../../shared/data/admissionsKnowledge.js';
+import { needsLanguageCertificate } from '../../../shared/logic/chance.js';
 import { useI18n } from '../../i18n/I18nContext';
 import { UniversityCrest } from '../ui/UniversityCrest';
 import { ChanceScale, TierBadge } from '../radar/parts';
@@ -104,7 +107,7 @@ export const AnalysisSection: React.FC<AnalysisSectionProps> = (props) => {
                   <li key={u.id} className="flex items-center gap-3 py-2.5">
                     <UniversityCrest uni={u} size={32} rounded="rounded-lg" />
                     <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-medium text-slate-900 dark:text-white truncate">{u.name}</span>
+                      <span className="block text-sm font-medium text-slate-900 dark:text-white truncate">{uniName(u)}</span>
                       <span className="block text-xs text-slate-500 dark:text-zinc-400 truncate">
                         {u.flag} {tx(u.country)}
                       </span>
@@ -182,7 +185,7 @@ const UniversityCard: React.FC<{ uni: University; a: UniversityAnalysis; plan?: 
         <div className="flex items-start gap-3">
           <UniversityCrest uni={uni} size={44} rounded="rounded-xl" />
           <div className="flex-1 min-w-0">
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white leading-snug">{uni.shortName}</h3>
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white leading-snug">{uniShort(uni)}</h3>
             <p className="text-xs text-slate-500 dark:text-zinc-400 truncate mt-0.5">
               {uni.flag} {uni.city}, {uni.country}
               {plan?.program || plan?.year ? ` · ${[plan.program, plan.year].filter(Boolean).join(' · ')}` : ''}
@@ -242,7 +245,7 @@ const UniversityCard: React.FC<{ uni: University; a: UniversityAnalysis; plan?: 
           <Detail title={t('analysis.req')}>
             <ul className="space-y-1 text-sm text-slate-700 dark:text-zinc-200">
               <li>· {t('analysis.req.gpa', { n: uni.minGpa })}</li>
-              {uni.minIelts > 0 && <li>· {t('analysis.req.ielts', { n: uni.minIelts })}</li>}
+              {uni.minIelts > 0 && needsLanguageCertificate(uni) && <li>· {t('analysis.req.ielts', { n: uni.minIelts })}</li>}
               {uni.minSat && <li>· {t('analysis.req.sat', { n: uni.minSat })}</li>}
               {uni.minUnt && <li>· {t('analysis.req.unt', { n: uni.minUnt })}</li>}
               <li>· {t('analysis.req.acceptance', { n: uni.acceptanceRate })}</li>
@@ -281,7 +284,7 @@ const UniversityCard: React.FC<{ uni: University; a: UniversityAnalysis; plan?: 
               </p>
               {uni.scholarshipName && <p className="font-semibold">{uni.scholarshipName}</p>}
               {uni.scholarshipDescription && <p className="text-slate-600 dark:text-zinc-300">{tx(uni.scholarshipDescription)}</p>}
-              <p className="text-slate-600 dark:text-zinc-300">{t('analysis.funding.cost', { tuition: `$${uni.tuitionUSDPerYear.toLocaleString('en-US')}`, living: `$${uni.livingCostUSDPerYear.toLocaleString('en-US')}` })}</p>
+              <p className="text-slate-600 dark:text-zinc-300">{t('analysis.funding.cost', { tuition: localCost(uni.tuitionUSDPerYear, uni, t), living: localCost(uni.livingCostUSDPerYear, uni, t) })}</p>
               <p className="rounded-xl bg-[var(--surface-raised)] border border-[var(--line)] px-3.5 py-2.5 mt-2">
                 <b className="font-semibold text-slate-900 dark:text-white">{t('analysis.grantRange')}: </b>
                 {a.grant.range ? `${a.grant.range[0]}–${a.grant.range[1]}%` : '—'}

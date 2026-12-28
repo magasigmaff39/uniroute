@@ -1,5 +1,5 @@
-import React, { useEffect, useRef } from 'react';
-import { X, PanelLeftClose, PanelLeftOpen, type LucideIcon } from 'lucide-react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { X, PanelLeftClose, PanelLeftOpen, ChevronDown, type LucideIcon } from 'lucide-react';
 
 interface SidebarProps {
   id: string;
@@ -127,6 +127,54 @@ export const SidebarSection: React.FC<{ title?: string; aside?: React.ReactNode;
     <ul className="space-y-0.5">{children}</ul>
   </section>
 );
+
+const MORE_KEY = 'uniroute_menu_more';
+
+/**
+ * «Ещё»: the sections outside the short menu, folded by default. It opens by itself while one of its sections
+ * is on screen, and remembers the person's own choice between visits.
+ */
+export const SidebarMore: React.FC<{ label: string; active?: boolean; children: React.ReactNode }> = ({ label, active, children }) => {
+  const id = useId();
+  const [wanted, setWanted] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(MORE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  const open = wanted || Boolean(active);
+  const toggle = () => {
+    const next = !open;
+    setWanted(next);
+    try {
+      window.localStorage.setItem(MORE_KEY, next ? '1' : '0');
+    } catch {
+      /* private mode: the choice lives until the page is closed */
+    }
+  };
+  return (
+    <section className="pt-4 border-t border-[var(--line)]">
+      <button
+        type="button"
+        onClick={toggle}
+        aria-expanded={open}
+        aria-controls={id}
+        // While a section inside is open the group cannot fold: the current page must stay visible in the menu.
+        disabled={Boolean(active) && open && !wanted}
+        className="group w-full flex items-center gap-3 h-10 px-3 rounded-lg text-sm font-medium text-left text-[var(--ink)] hover:text-[var(--ink-strong)] hover:bg-[var(--surface-soft)] transition-colors duration-150 disabled:hover:bg-transparent disabled:cursor-default"
+      >
+        <span className="w-5 h-5 shrink-0 flex items-center justify-center text-slate-400 group-hover:text-slate-600 dark:text-zinc-500 dark:group-hover:text-zinc-300">
+          <ChevronDown className={`w-[18px] h-[18px] transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        </span>
+        <span className="flex-1 min-w-0 truncate">{label}</span>
+      </button>
+      <ul id={id} hidden={!open} className="space-y-0.5 mt-0.5 animate-fadeIn">
+        {children}
+      </ul>
+    </section>
+  );
+};
 
 interface SidebarItemProps {
   icon: LucideIcon;

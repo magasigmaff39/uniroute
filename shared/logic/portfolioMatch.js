@@ -2,7 +2,7 @@
 // which entries matter most for the chosen field and what is worth developing. Deterministic, so the UI can
 // show it instantly and the AI feedback is grounded in the same facts. It reads published requirements
 // only — it never predicts an admission decision.
-import { normalizeGpa } from './chance.js';
+import { needsLanguageCertificate, normalizeGpa } from './chance.js';
 import { fieldForMajors } from '../data/portfolioRubrics.js';
 
 /** What universities write about beyond grades, detected in their requirement and "what they value" texts. */
@@ -104,8 +104,8 @@ export function matchPortfolio(profile, items, documents, uni) {
   if (uni.minGpa) {
     checks.push({ id: 'gpa', group: 'academic', min: uni.minGpa, value: gpa4 ? Number(gpa4.toFixed(2)) : null, status: !gpa4 ? 'unknown' : gpa4 >= uni.minGpa ? 'met' : gpa4 >= uni.minGpa - 0.2 ? 'partial' : 'missing', evidence: [] });
   }
-  const localSchool = uni.region === 'kazakhstan' && (uni.category === 'school' || uni.category === 'college');
-  if (uni.minIelts && !localSchool) {
+  // Only where a certificate is part of admission (see needsLanguageCertificate).
+  if (uni.minIelts && needsLanguageCertificate(uni)) {
     const toefl = (p.otherExams || []).find((e) => /toefl/i.test(e.name || ''));
     const score = p.hasIelts ? Number(p.ieltsScore) || 0 : 0;
     checks.push({

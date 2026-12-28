@@ -25,6 +25,7 @@ import {
   Plane,
   BookOpenCheck,
   UsersRound,
+  ShieldUser,
   type LucideIcon,
 } from 'lucide-react';
 import { UserAccount } from '../lib/auth';
@@ -32,7 +33,7 @@ import { useTheme } from '../context/ThemeContext';
 import { useI18n } from '../i18n/I18nContext';
 import type { SidebarState } from '../hooks/useSidebar';
 import type { AppSection, NavTarget, StudyGoal } from '../types';
-import { Sidebar, SidebarItem, SidebarSection, MenuToggle } from './Sidebar';
+import { Sidebar, SidebarItem, SidebarMore, SidebarSection, MenuToggle } from './Sidebar';
 import { BrandLogo } from './ui/Brand';
 import { ALL_SECTIONS, TOOL_SECTIONS, goalConfig } from '../utils/goals';
 
@@ -78,6 +79,7 @@ const SECTION_ICONS: Record<AppSection, LucideIcon> = {
   programs: Plane,
   graduate: BookOpenCheck,
   family: UsersRound,
+  admin: ShieldUser,
 };
 
 /** Sections whose phone-tab label needs a shorter word than the menu title. */
@@ -305,10 +307,11 @@ export const Header: React.FC<HeaderProps> = (props) => {
 
   if (!currentUser) return <GuestHeader {...props} />;
 
-  // The goal decides what is in the main menu; everything else stays one click away under «Другие разделы».
+  // The goal decides the short menu; everything else stays one press away under «Ещё» — first the goal's own
+  // sections, then the preparation tools, then the sections of other goals.
   const config = goalConfig(goal);
   const tools: AppSection[] = [...TOOL_SECTIONS.slice(0, 2), ...(['school', 'college', 'bachelor'].includes(config.id) ? (['olympiads'] as AppSection[]) : []), 'family'];
-  const others = ALL_SECTIONS.filter((id) => !config.menu.includes(id) && !tools.includes(id));
+  const more = Array.from(new Set<AppSection>([...config.menu, ...tools, ...ALL_SECTIONS])).filter((id) => !config.main.includes(id));
 
   // In the overlay drawer every choice also closes it; a docked panel stays open.
   const run = (fn: () => void) => () => {
@@ -351,6 +354,9 @@ export const Header: React.FC<HeaderProps> = (props) => {
           </div>
 
           <div className="flex items-center gap-1.5">
+            <div className="hidden sm:block">
+              <LanguageSwitcher />
+            </div>
             <ThemeButton />
             <button
               type="button"
@@ -376,6 +382,11 @@ export const Header: React.FC<HeaderProps> = (props) => {
         brand={<Logo onClick={go('home')} />}
         lead={testCta}
         footer={
+          <div className="space-y-3">
+          <div className="flex items-center justify-between gap-2 sm:hidden">
+            <span className="text-xs font-medium text-slate-500 dark:text-zinc-400">{t('header.language')}</span>
+            <LanguageSwitcher />
+          </div>
           <div className="flex items-center gap-2 min-w-0">
             <button type="button" onClick={go('profile')} className="flex items-center gap-2.5 flex-1 min-w-0 text-left rounded-lg p-1.5 -m-1.5 hover:bg-slate-100 dark:hover:bg-zinc-800/70 transition-colors">
               <Avatar user={currentUser} size="md" />
@@ -388,27 +399,22 @@ export const Header: React.FC<HeaderProps> = (props) => {
               <LogOut className="w-[18px] h-[18px]" />
             </button>
           </div>
+          </div>
         }
       >
         <SidebarSection title={goal ? t('nav.menuFor', { goal: t(`goal.${goal}`) }) : t('nav.menu')}>
-          {config.menu.map((id) => (
+          {config.main.map((id) => (
             <SidebarItem key={id} icon={SECTION_ICONS[id]} label={t(`nav.section.${id}`)} active={section === id} trailing={trailing(id)} onClick={go(id)} />
           ))}
         </SidebarSection>
-        <SidebarSection title={t('nav.prep')}>
-          {tools.map((id) => (
+        <SidebarMore label={t('nav.more')} active={Boolean(section && more.includes(section))}>
+          {more.map((id) => (
             <SidebarItem key={id} icon={SECTION_ICONS[id]} label={t(`nav.section.${id}`)} active={section === id} trailing={trailing(id)} onClick={go(id)} />
           ))}
           {onOpenEssay && config.usesTest && <SidebarItem icon={PenLine} label={t('nav.essay')} onClick={run(onOpenEssay)} />}
-        </SidebarSection>
-        {others.length > 0 && (
-          <SidebarSection title={t('nav.other')}>
-            {others.map((id) => (
-              <SidebarItem key={id} icon={SECTION_ICONS[id]} label={t(`nav.section.${id}`)} active={section === id} trailing={trailing(id)} onClick={go(id)} />
-            ))}
-          </SidebarSection>
-        )}
+        </SidebarMore>
         <SidebarSection>
+          {currentUser.role === 'admin' && <SidebarItem icon={ShieldUser} label={t('nav.section.admin')} active={section === 'admin'} onClick={go('admin')} />}
           <SidebarItem icon={Settings} label={t('nav.section.settings')} active={section === 'settings'} onClick={go('settings')} />
         </SidebarSection>
       </Sidebar>

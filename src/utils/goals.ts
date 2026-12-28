@@ -10,8 +10,14 @@ export interface GoalConfig {
   icon: LucideIcon;
   /** The older track field the bachelor's engine reads */
   track: TargetTrack;
-  /** Main menu, in order; other sections move to «Другие разделы» */
+  /** Sections of this goal, in order; the ones outside `main` wait under «Ещё» */
   menu: AppSection[];
+  /**
+   * The short menu a person sees at once — where they are, what to do next, where to apply, papers and dates.
+   * Everything else is one press away under «Ещё»: the survey showed that eighteen items in a row left people
+   * not knowing where to start.
+   */
+  main: AppSection[];
   /** Where the home page sends the applicant first */
   hub: NavTarget;
   /** Whether the bachelor's applicant test is the entry point of this goal */
@@ -19,14 +25,14 @@ export interface GoalConfig {
 }
 
 export const GOALS: GoalConfig[] = [
-  { id: 'language', icon: Languages, track: 'university', menu: ['home', 'route', 'languages', 'programs', 'documents', 'news'], hub: { section: 'languages' }, usesTest: false },
-  { id: 'school', icon: School, track: 'school', menu: ['home', 'route', 'profile', 'universities', 'programs', 'olympiads', 'documents', 'news'], hub: { section: 'universities', sub: 'pick' }, usesTest: true },
-  { id: 'college', icon: Wrench, track: 'college', menu: ['home', 'route', 'profile', 'universities', 'programs', 'grants', 'documents', 'news'], hub: { section: 'universities', sub: 'pick' }, usesTest: true },
-  { id: 'bachelor', icon: GraduationCap, track: 'university', menu: ['home', 'route', 'profile', 'portfolio', 'universities', 'analysis', 'grants', 'documents', 'news'], hub: { section: 'universities', sub: 'pick' }, usesTest: true },
-  { id: 'master', icon: BookOpen, track: 'university', menu: ['home', 'route', 'graduate', 'languages', 'programs', 'documents', 'news'], hub: { section: 'graduate' }, usesTest: false },
-  { id: 'phd', icon: Microscope, track: 'university', menu: ['home', 'route', 'graduate', 'programs', 'documents', 'news'], hub: { section: 'graduate', sub: 'phd' }, usesTest: false },
-  { id: 'mba', icon: Briefcase, track: 'university', menu: ['home', 'route', 'graduate', 'programs', 'documents', 'news'], hub: { section: 'graduate' }, usesTest: false },
-  { id: 'short', icon: Plane, track: 'university', menu: ['home', 'route', 'programs', 'languages', 'documents', 'news'], hub: { section: 'programs' }, usesTest: false },
+  { id: 'language', icon: Languages, track: 'university', menu: ['home', 'route', 'languages', 'programs', 'documents', 'news'], main: ['home', 'route', 'languages', 'programs', 'documents', 'deadlines'], hub: { section: 'languages' }, usesTest: false },
+  { id: 'school', icon: School, track: 'school', menu: ['home', 'route', 'profile', 'universities', 'programs', 'olympiads', 'documents', 'news'], main: ['home', 'route', 'profile', 'universities', 'documents', 'deadlines'], hub: { section: 'universities', sub: 'pick' }, usesTest: true },
+  { id: 'college', icon: Wrench, track: 'college', menu: ['home', 'route', 'profile', 'universities', 'programs', 'grants', 'documents', 'news'], main: ['home', 'route', 'profile', 'universities', 'grants', 'documents', 'deadlines'], hub: { section: 'universities', sub: 'pick' }, usesTest: true },
+  { id: 'bachelor', icon: GraduationCap, track: 'university', menu: ['home', 'route', 'profile', 'portfolio', 'universities', 'analysis', 'grants', 'documents', 'news'], main: ['home', 'route', 'profile', 'universities', 'grants', 'documents', 'deadlines'], hub: { section: 'universities', sub: 'pick' }, usesTest: true },
+  { id: 'master', icon: BookOpen, track: 'university', menu: ['home', 'route', 'graduate', 'languages', 'programs', 'documents', 'news'], main: ['home', 'route', 'graduate', 'documents', 'deadlines'], hub: { section: 'graduate' }, usesTest: false },
+  { id: 'phd', icon: Microscope, track: 'university', menu: ['home', 'route', 'graduate', 'programs', 'documents', 'news'], main: ['home', 'route', 'graduate', 'documents', 'deadlines'], hub: { section: 'graduate', sub: 'phd' }, usesTest: false },
+  { id: 'mba', icon: Briefcase, track: 'university', menu: ['home', 'route', 'graduate', 'programs', 'documents', 'news'], main: ['home', 'route', 'graduate', 'documents', 'deadlines'], hub: { section: 'graduate' }, usesTest: false },
+  { id: 'short', icon: Plane, track: 'university', menu: ['home', 'route', 'programs', 'languages', 'documents', 'news'], main: ['home', 'route', 'programs', 'documents', 'deadlines'], hub: { section: 'programs' }, usesTest: false },
 ];
 
 export const GOAL_BY_ID = new Map(GOALS.map((g) => [g.id, g]));
@@ -35,7 +41,7 @@ export const GOAL_BY_ID = new Map(GOALS.map((g) => [g.id, g]));
 export const goalConfig = (goal: StudyGoal | undefined): GoalConfig => GOAL_BY_ID.get(goal || 'bachelor') || GOALS[3];
 
 /** Sections that never wait for the bachelor's applicant test. */
-export const ALWAYS_OPEN: AppSection[] = ['home', 'news', 'settings', 'languages', 'programs', 'graduate', 'family'];
+export const ALWAYS_OPEN: AppSection[] = ['home', 'news', 'settings', 'languages', 'programs', 'graduate', 'family', 'admin'];
 
 /** Sections that also open without the test when the goal does not use it. */
 export const OPEN_FOR_NON_TEST_GOALS: AppSection[] = ['route', 'documents', 'deadlines', 'tasks', 'profile'];

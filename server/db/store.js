@@ -108,14 +108,28 @@ function cacheId(key) {
   return String(key).replace(/[^a-zA-Z0-9_.:-]/g, '_').slice(0, 900);
 }
 
-/** Housekeeping: expired sessions, OTP codes and cache rows. Safe to call from a timer or a cron function. */
+/**
+ * Housekeeping: expired sessions, OTP codes and cache rows, and logs past their retention period
+ * (config.retention). Safe to call from a timer or a cron function.
+ */
 export async function runMaintenance() {
   const store = await getStore();
   const now = nowIso();
+  const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const r = config.retention;
   const results = await Promise.allSettled([
     store.removeWhere('sessions', { where: [['expiresAt', '<', now]] }),
     store.removeWhere('otp_codes', { where: [['expiresAt', '<', now]] }),
+    // Abandoned subject tests (3 h) and unused password-reset codes (15 min) would otherwise stay forever.
+    store.removeWhere('test_sessions', { where: [['expiresAt', '<', now]] }),
+    store.removeWhere('password_resets', { where: [['expiresAt', '<', now]] }),
     store.removeWhere('cache', { where: [['expiresAt', '<', Date.now()]] }),
+    store.removeWhere('ai_usage', { where: [['at', '<', ago(r.aiUsageDays)]] }),
+    store.removeWhere('ai_daily', { where: [['day', '<', ago(r.aiUsageDays).slice(0, 10)]] }),
+    store.removeWhere('security_logs', { where: [['at', '<', ago(r.securityLogDays)]] }),
+    store.removeWhere('metrics', { where: [['hour', '<', ago(r.metricsDays).slice(0, 13)]] }),
+    store.removeWhere('error_logs', { where: [['at', '<', ago(r.errorLogDays)]] }),
+    store.removeWhere('login_guard', { where: [['updatedAt', '<', ago(2)]] }),
   ]);
-  return results.map((r) => (r.status === 'fulfilled' ? r.value : 0));
+  return results.map((res) => (res.status === 'fulfilled' ? res.value : 0));
 }

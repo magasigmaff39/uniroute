@@ -1,12 +1,16 @@
 // «Тест абитуриента» — the single test that replaced the express and the detailed test. Step by step the
-// applicant tells the system about themselves (name, school, GPA, exams, achievements, goals, universities);
-// every answer lands in the profile, and the AI verdict follows right after the last step.
+// applicant tells the system about themselves; every answer lands in the profile, and the AI verdict follows
+// right after the last step. The order goes from the simple to the specific: who you are and where you study,
+// where and for what you want to go (so that the next steps ask only what matters for that), the institutions,
+// then exams and achievements.
+import { uniName, uniShort } from '../../utils/uniName';
 import React, { useMemo, useState } from 'react';
-import { AlertCircle, ArrowLeft, ArrowRight, UserRound, School, Languages, Trophy, Target, GraduationCap, Lightbulb, Search, X, Check } from 'lucide-react';
-import type { ApplicantProfile, DiagnosticResult, NavTarget, PortfolioItem, ProfileFact } from '../../types';
+import { AlertCircle, ArrowLeft, ArrowRight, UserRound, School, Languages, Trophy, Target, GraduationCap, Lightbulb, Search, X, Check, PencilLine } from 'lucide-react';
+import type { ApplicantProfile, DiagnosticResult, NavTarget, PortfolioItem, ProfileFact, WorldUniversity } from '../../types';
 import type { UserAccount } from '../../lib/auth';
 import { withAnswers, type Completeness } from '../../utils/profileInsights';
-import { UNIVERSITY_DATABASE } from '../../data/universities';
+import { UNIVERSITY_BY_ID, UNIVERSITY_DATABASE, registerWorldUniversities } from '../../data/universities';
+import { findInstitutions, KindTabs, kindOf, ManualInstitutionForm, type KindFilter } from '../universities/pick';
 import { pickTargetUniversities } from '../../../shared/logic/match.js';
 import { useI18n } from '../../i18n/I18nContext';
 import { FactEditor, type Patch } from '../profile/fields';
@@ -29,11 +33,12 @@ interface StepDef {
 
 const STEPS: StepDef[] = [
   { id: 'about', icon: UserRound, facts: ['name', 'birthDate', 'location'], required: ['name'] },
-  { id: 'school', icon: School, facts: ['grade', 'schoolType', 'schoolName', 'gpa', 'profileSubjects'], required: ['grade', 'gpa'] },
-  { id: 'exams', icon: Languages, facts: ['english', 'exams', 'otherExams'], required: ['english'] },
-  { id: 'achievements', icon: Trophy, facts: ['olympiadLevel'], lists: ['achievements', 'projects'], required: ['olympiadLevel'] },
-  { id: 'goals', icon: Target, facts: ['majors', 'careerGoal', 'regions', 'targetTrack', 'targetYear', 'budget'], required: ['majors', 'regions', 'targetYear', 'budget'] },
+  { id: 'school', icon: School, facts: ['grade', 'schoolName', 'schoolType', 'gpa'], required: ['grade', 'gpa'] },
+  // Where and for what: asked before the exams, so that nobody bound for a Kazakh college is asked about the SAT.
+  { id: 'goals', icon: Target, facts: ['targetTrack', 'majors', 'careerGoal', 'regions', 'targetYear', 'budget'], required: ['majors', 'regions', 'targetYear', 'budget'] },
   { id: 'universities', icon: GraduationCap, facts: ['targetUniversities'], required: [] },
+  { id: 'exams', icon: Languages, facts: ['english', 'exams', 'otherExams', 'profileSubjects'], required: ['english'] },
+  { id: 'achievements', icon: Trophy, facts: ['olympiadLevel'], lists: ['achievements', 'projects'], required: ['olympiadLevel'] },
   { id: 'extra', icon: Lightbulb, facts: ['interests', 'skills', 'languages'], lists: ['experience'], required: [] },
 ];
 const TEST_FACTS = STEPS.flatMap((s) => s.facts);
@@ -52,7 +57,7 @@ const FACT_KEYS: Partial<Record<ProfileFact, (keyof ApplicantProfile)[]>> = {
   exams: ['hasSat', 'satScore', 'hasUnt', 'untScore'],
   otherExams: ['otherExams'],
   olympiadLevel: ['olympiadLevel'],
-  majors: ['targetMajors'],
+  majors: ['targetMajors', 'targetSpheres', 'targetProfessions'],
   careerGoal: ['careerGoal'],
   regions: ['targetRegions'],
   targetTrack: ['targetTrack'],
@@ -61,7 +66,7 @@ const FACT_KEYS: Partial<Record<ProfileFact, (keyof ApplicantProfile)[]>> = {
   interests: ['interests'],
   skills: ['skills'],
   languages: ['languagesSpoken'],
-  targetUniversities: ['targetUniversityIds', 'universityPlans'],
+  targetUniversities: ['targetUniversityIds', 'universityPlans', 'customUniversities'],
 };
 
 /** Free-text fields of the demo persona a fresh account starts from; the first test clears them. */
@@ -128,6 +133,8 @@ function answered(fact: ProfileFact, p: ApplicantProfile): boolean {
 function draftFrom(profile: ApplicantProfile, sources: Completeness['sources']): ApplicantProfile {
   const d = { ...profile } as ApplicantProfile & Record<string, unknown>;
   const unknown = (f: ProfileFact) => !sources[f];
+  if (unknown('name')) Object.assign(d, { name: '', firstName: '', lastName: '' });
+  if (unknown('birthDate')) d.birthDate = '';
   if (unknown('location')) Object.assign(d, { country: '', city: '' });
   if (unknown('grade')) d.grade = undefined as never;
   if (unknown('schoolType')) d.schoolType = undefined as never;
@@ -138,7 +145,7 @@ function draftFrom(profile: ApplicantProfile, sources: Completeness['sources']):
   if (unknown('exams')) Object.assign(d, { hasSat: false, satScore: undefined, hasUnt: false, untScore: undefined });
   if (unknown('otherExams')) d.otherExams = [];
   if (unknown('olympiadLevel')) d.olympiadLevel = undefined as never;
-  if (unknown('majors')) d.targetMajors = [];
+  if (unknown('majors')) Object.assign(d, { targetMajors: [], targetSpheres: [], targetProfessions: [] });
   if (unknown('careerGoal')) d.careerGoal = '';
   if (unknown('regions')) d.targetRegions = [];
   if (unknown('targetYear')) d.targetYear = undefined as never;
@@ -308,7 +315,7 @@ export const AdmissionTest: React.FC<AdmissionTestProps> = ({
               </span>
               <div className="min-w-0">
                 <h1 className="text-xl sm:text-[1.625rem] font-bold text-slate-950 dark:text-white leading-tight">{t(`test.step.${step.id}`)}</h1>
-                <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1 leading-relaxed">{t(`test.step.${step.id}.hint`)}</p>
+                <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1 leading-relaxed">{t(step.id === 'universities' && (draft.targetTrack === 'college' || draft.targetTrack === 'school') ? `test.step.universities.hint.${draft.targetTrack}` : `test.step.${step.id}.hint`)}</p>
               </div>
             </div>
 
@@ -371,82 +378,141 @@ export const AdmissionTest: React.FC<AdmissionTestProps> = ({
   );
 };
 
-/** Dream universities: the chosen regions and majors first, a name search over the whole base. */
+/**
+ * Where the applicant wants to study: the kind they named a step earlier (вуз / колледж / школа), found the way
+ * people call it («КазНУ», «политех», «медколледж»), and — when the base has nothing — added by hand.
+ */
 const UniversityPicker: React.FC<{ draft: ApplicantProfile; set: (patch: Patch) => void }> = ({ draft, set }) => {
-  const { t } = useI18n();
+  const { t, tx } = useI18n();
   const [query, setQuery] = useState('');
+  const track: KindFilter = draft.targetTrack === 'college' || draft.targetTrack === 'school' ? draft.targetTrack : draft.targetTrack === 'all' ? 'all' : 'university';
+  const [kind, setKind] = useState<KindFilter>(track);
+  const [manual, setManual] = useState(false);
   const selected = draft.targetUniversityIds || [];
+  const custom = draft.customUniversities || [];
+  const typed = query.trim();
+
   const options = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (q) return UNIVERSITY_DATABASE.filter((u) => `${u.name} ${u.shortName} ${u.nativeName} ${u.city} ${u.country}`.toLowerCase().includes(q)).slice(0, 8);
-    const track = draft.targetTrack && draft.targetTrack !== 'all' ? draft.targetTrack : 'university';
-    return UNIVERSITY_DATABASE.filter((u) => (u.category || 'university') === track && (!draft.targetRegions?.length || draft.targetRegions.includes(u.region)))
+    if (typed) return findInstitutions(typed, { kind, limit: 10 });
+    // Nothing typed yet: what fits the answers so far — the chosen kind, countries and direction.
+    return UNIVERSITY_DATABASE.filter((u) => (kind === 'all' || kindOf(u) === kind) && (!draft.targetRegions?.length || draft.targetRegions.includes(u.region)))
       .map((u) => ({ u, fit: (u.supportedMajors || []).filter((m) => (draft.targetMajors || []).includes(m)).length }))
       .sort((a, b) => b.fit - a.fit || parseFloat(a.u.acceptanceRate) - parseFloat(b.u.acceptanceRate))
       .slice(0, 8)
       .map((x) => x.u);
-  }, [query, draft.targetRegions, draft.targetMajors, draft.targetTrack]);
+  }, [typed, kind, draft.targetRegions, draft.targetMajors]);
+  // Found under another tab («колледж» typed while «Вузы» is open): offer it instead of an empty list.
+  const elsewhere = useMemo(() => (typed && options.length === 0 && kind !== 'all' ? findInstitutions(typed, { limit: 6 }) : []), [typed, options.length, kind]);
+  const shown = options.length ? options : elsewhere;
 
   const toggle = (id: string) => {
     const on = selected.includes(id);
     const plans = { ...(draft.universityPlans || {}) };
     if (on) delete plans[id];
     else plans[id] = { ...(plans[id] || {}), year: plans[id]?.year || draft.targetYear };
-    set({ targetUniversityIds: on ? selected.filter((x) => x !== id) : [...selected, id], universityPlans: plans });
+    set({
+      targetUniversityIds: on ? selected.filter((x) => x !== id) : [...selected, id],
+      universityPlans: plans,
+      ...(on && id.startsWith('w_') ? { customUniversities: custom.filter((c) => c.id !== id) } : {}),
+    });
+  };
+
+  /** Typed in by hand: kept in the profile with what the applicant knows about it, and put on the list. */
+  const addManual = (entry: WorldUniversity) => {
+    registerWorldUniversities([entry]);
+    set({
+      targetUniversityIds: [...selected, entry.id],
+      universityPlans: { ...(draft.universityPlans || {}), [entry.id]: { year: draft.targetYear } },
+      customUniversities: [...custom, entry],
+    });
+    setManual(false);
+    setQuery('');
   };
 
   return (
     <div className="space-y-4">
-      <div className="relative">
-        <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('quick.universities.search')} className="ar-input !pl-10" />
-      </div>
       {selected.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {selected.map((id) => {
-            const u = UNIVERSITY_DATABASE.find((x) => x.id === id);
-            return u ? (
-              <button
-                key={id}
-                type="button"
-                onClick={() => toggle(id)}
-                className="inline-flex items-center gap-1.5 min-h-9 pl-1 pr-2 rounded-lg bg-[var(--surface-soft)] text-[var(--ink-strong)] border border-[var(--line-strong)] hover:border-[var(--muted)] text-xs font-semibold transition-colors animate-fadeIn"
-              >
-                <UniversityCrest uni={u} size={24} rounded="rounded-md" /> {u.shortName} <X className="w-3.5 h-3.5 opacity-60" />
-              </button>
-            ) : null;
-          })}
+        <div>
+          <p className="ar-micro text-slate-500 dark:text-zinc-400 mb-2">{t('pick.chosen', { n: selected.length })}</p>
+          <div className="flex flex-wrap gap-2">
+            {selected.map((id) => {
+              const u = UNIVERSITY_BY_ID.get(id);
+              return u ? (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => toggle(id)}
+                  aria-label={`${t('pf.remove')} ${uniShort(u)}`}
+                  className="inline-flex items-center gap-1.5 min-h-9 pl-1 pr-2 rounded-lg bg-[var(--surface-soft)] text-[var(--ink-strong)] border border-[var(--line-strong)] hover:border-[var(--muted)] text-xs font-semibold transition-colors animate-fadeIn"
+                >
+                  <UniversityCrest uni={u} size={24} rounded="rounded-md" /> <span className="max-w-[14rem] truncate">{uniShort(u)}</span> <X className="w-3.5 h-3.5 opacity-60 shrink-0" />
+                </button>
+              ) : null;
+            })}
+          </div>
         </div>
       )}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-        {options.map((u) => {
-          const on = selected.includes(u.id);
-          return (
-            <button
-              key={u.id}
-              type="button"
-              aria-pressed={on}
-              onClick={() => toggle(u.id)}
-              className={`flex items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 ${
-                on
-                  ? 'border-[var(--brand)] shadow-[0_0_0_1px_var(--brand),0_14px_30px_-22px_rgb(11_14_22/0.35)]'
-                  : 'border-[var(--line)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-subtle)]'
-              }`}
-            >
-              <UniversityCrest uni={u} size={36} rounded="rounded-lg" />
-              <span className="flex-1 min-w-0">
-                <span className="block text-sm font-semibold text-slate-900 dark:text-white truncate">{u.shortName}</span>
-                <span className="block text-xs text-slate-500 dark:text-zinc-400 truncate">
-                  {u.flag} {u.city}, {u.country}
-                </span>
-              </span>
-              <span className={`w-5 h-5 rounded-[5px] border flex items-center justify-center shrink-0 transition-colors ${on ? 'bg-[var(--brand)] border-[var(--brand)] text-white' : 'border-[var(--line-strong)] text-transparent'}`}>
-                <Check className="w-3 h-3" />
-              </span>
-            </button>
-          );
-        })}
-      </div>
+
+      {manual ? (
+        <div className="rounded-xl border border-[var(--line)] p-4 animate-fadeIn">
+          <p className="text-sm font-semibold text-slate-900 dark:text-white mb-3">{t('pick.manual.title')}</p>
+          <ManualInstitutionForm initialName={typed} initialKind={kind === 'all' ? 'university' : kind} onAdd={addManual} onCancel={() => setManual(false)} />
+        </div>
+      ) : (
+        <>
+          <div className="space-y-2.5">
+            <KindTabs value={kind} onChange={setKind} />
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('pick.search')} aria-label={t('pick.search')} className="ar-input !pl-10" />
+            </div>
+            <p className="text-xs text-slate-500 dark:text-zinc-400">{typed ? (options.length ? t('pick.found', { n: options.length }) : elsewhere.length ? t('pick.elsewhereShown') : t('pick.nothing')) : t('pick.suggested')}</p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {shown.map((u) => {
+              const on = selected.includes(u.id);
+              return (
+                <button
+                  key={u.id}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => toggle(u.id)}
+                  className={`flex items-center gap-3 rounded-xl border px-3.5 py-3 text-left transition-[border-color,background-color,box-shadow] duration-150 ${
+                    on
+                      ? 'border-[var(--brand)] shadow-[0_0_0_1px_var(--brand),0_14px_30px_-22px_rgb(11_14_22/0.35)]'
+                      : 'border-[var(--line)] hover:border-[var(--line-strong)] hover:bg-[var(--surface-subtle)]'
+                  }`}
+                >
+                  <UniversityCrest uni={u} size={36} rounded="rounded-lg" />
+                  <span className="flex-1 min-w-0">
+                    <span className="block text-sm font-semibold text-slate-900 dark:text-white truncate">{uniShort(u)}</span>
+                    <span className="block text-xs text-slate-500 dark:text-zinc-400 truncate">
+                      {kindOf(u) !== 'university' && <>{t(`pick.kind.${kindOf(u)}`)} · </>}
+                      {u.city}, {tx(u.country)}
+                    </span>
+                    {uniName(u) !== uniShort(u) && <span className="block text-[11px] text-slate-400 dark:text-zinc-500 truncate">{uniName(u)}</span>}
+                  </span>
+                  <span className={`w-5 h-5 rounded-[5px] border flex items-center justify-center shrink-0 transition-colors ${on ? 'bg-[var(--brand)] border-[var(--brand)] text-white' : 'border-[var(--line-strong)] text-transparent'}`}>
+                    <Check className="w-3 h-3" />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Not in the base: the applicant adds the institution by hand — the list never ends with «не найдено» */}
+          <button type="button" onClick={() => setManual(true)} className="group w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-left border border-dashed border-[var(--line-strong)] hover:border-[var(--muted)] hover:bg-[var(--surface-subtle)] transition-colors">
+            <span className="w-9 h-9 rounded-lg bg-[var(--surface-soft)] flex items-center justify-center shrink-0 text-[var(--ink-strong)]">
+              <PencilLine className="w-4 h-4" />
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-semibold text-slate-900 dark:text-white">{typed.length >= 3 ? t('pick.manual.openNamed', { q: typed }) : t('pick.manual.open')}</span>
+              <span className="block text-xs text-slate-500 dark:text-zinc-400 mt-0.5">{t('pick.manual.openHint')}</span>
+            </span>
+          </button>
+        </>
+      )}
       <p className="text-xs text-slate-500 dark:text-zinc-400">{t('test.universities.note')}</p>
     </div>
   );

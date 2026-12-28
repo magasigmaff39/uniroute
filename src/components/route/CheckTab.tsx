@@ -1,6 +1,7 @@
 // «Проверка информации»: official sources of each university and how fresh its data is, the questions worth
 // asking the admissions office, a log of the answers (answers that disagree are flagged) and the official
 // registries of every country on the route.
+import { uniShort } from '../../utils/uniName';
 import React, { useMemo, useState } from 'react';
 import { AlertTriangle, BadgeCheck, Check, ClipboardCopy, ExternalLink, FileCheck2, Info, PhoneCall, Plus, Trash2, X } from 'lucide-react';
 import type { AnswerSource, University } from '../../types';
@@ -92,7 +93,7 @@ const GroupCard: React.FC<{ group: AnswerGroup; onToggleWritten: (id: string, wr
       <div className="flex flex-wrap items-start justify-between gap-2">
         <p className="text-sm font-semibold text-slate-900 dark:text-white min-w-0">
           {isTopic(group.topic) ? t(`route.topic.${group.topic}`) : group.topic}
-          <span className="font-normal text-slate-500 dark:text-zinc-400"> · {uni ? uni.shortName : t('route.check.general')}</span>
+          <span className="font-normal text-slate-500 dark:text-zinc-400"> · {uni ? uniShort(uni) : t('route.check.general')}</span>
         </p>
         {group.conflict ? (
           <span className="ar-badge ar-badge-amber">{t('route.check.conflictBadge')}</span>
@@ -159,7 +160,7 @@ export const CheckTab: React.FC<RouteActions> = ({ view, profile, route, addAnsw
   const sources = OFFICIAL_SOURCES.filter((s) => regions.has(s.region) && (s.region === 'kazakhstan' || s.region === 'world' || !countries.size || countries.has(s.country)));
   const sourceCountries = Array.from(new Set(sources.map((s) => s.country)));
 
-  const script = [t('route.check.script.hello', { name: uni ? uni.shortName : '' }), ...openTopics.map((tp, i) => `${i + 1}. ${t(`route.topic.${tp}`)}`), t('route.check.script.end')].join('\n');
+  const script = [t('route.check.script.hello', { name: uni ? uniShort(uni) : '' }), ...openTopics.map((tp, i) => `${i + 1}. ${t(`route.topic.${tp}`)}`), t('route.check.script.end')].join('\n');
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(script);
@@ -187,7 +188,7 @@ export const CheckTab: React.FC<RouteActions> = ({ view, profile, route, addAnsw
         </button>
         {list.map((u) => (
           <button key={u.id} type="button" role="radio" aria-checked={selected === u.id} onClick={() => setSelected(u.id)} className="ar-chip">
-            {u.shortName}
+            {uniShort(u)}
           </button>
         ))}
       </div>
@@ -196,7 +197,7 @@ export const CheckTab: React.FC<RouteActions> = ({ view, profile, route, addAnsw
       {uni && fresh && (
         <section className="ar-card p-5 sm:p-6">
           <h2 className="text-base font-semibold text-slate-900 dark:text-white inline-flex items-center gap-2">
-            <BadgeCheck className="w-4 h-4 text-[var(--signal-ink)]" /> {t('route.check.official', { name: uni.shortName })}
+            <BadgeCheck className="w-4 h-4 text-[var(--signal-ink)]" /> {t('route.check.official', { name: uniShort(uni) })}
           </h2>
           <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">{t('route.check.officialText')}</p>
           <div className="mt-3">
@@ -224,7 +225,7 @@ export const CheckTab: React.FC<RouteActions> = ({ view, profile, route, addAnsw
       {/* Questions to clarify */}
       <section className="ar-card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-white">{t('route.check.ask', { name: uni ? uni.shortName : t('route.check.generalLower') })}</h2>
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white">{t('route.check.ask', { name: uni ? uniShort(uni) : t('route.check.generalLower') })}</h2>
           <span className="font-mono text-xs text-slate-500 dark:text-zinc-400 tabular-nums">{t('route.check.progress', { done: clarified, total: topics.length })}</span>
         </div>
         <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">{t('route.check.askText')}</p>

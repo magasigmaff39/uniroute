@@ -46,8 +46,10 @@ export const COLLEGES_DATABASE = [
     links: {
       website: 'https://astanait.edu.kz/',
       admissions: 'https://astanait.edu.kz/',
-      instagram: 'https://www.instagram.com/aitucollege/',
-      telegram: 'https://t.me/aitucollege',
+      instagram: 'https://www.instagram.com/astana_it_university/',
+      telegram: 'https://t.me/astana_it_university_official',
+      tiktok: 'https://www.tiktok.com/@astana_it_university',
+      youtube: 'https://www.youtube.com/c/AstanaITUniversity',
     },
     campus: {
       neighborhoodSafety: 9,
@@ -120,6 +122,8 @@ export const COLLEGES_DATABASE = [
       website: 'https://kbtu.edu.kz',
       admissions: 'https://kbtu.edu.kz/',
       instagram: 'https://www.instagram.com/kbtu_official/',
+      tiktok: 'https://www.tiktok.com/@kbtu_official',
+      youtube: 'https://youtube.com/@kbtuofficialchannel',
     },
     campus: {
       neighborhoodSafety: 9,
@@ -191,7 +195,10 @@ export const COLLEGES_DATABASE = [
     links: {
       website: 'https://almau.edu.kz',
       admissions: 'https://almau.edu.kz/',
-      instagram: 'https://www.instagram.com/almau_college/',
+      instagram: 'https://www.instagram.com/almau_edu/',
+      telegram: 'https://t.me/almauforyou',
+      tiktok: 'https://www.tiktok.com/@almau_edu',
+      youtube: 'https://www.youtube.com/@AlmaUnivers1ty',
     },
     campus: {
       neighborhoodSafety: 9,
@@ -406,6 +413,9 @@ export const COLLEGES_DATABASE = [
     links: {
       website: 'https://www.senecapolytechnic.ca',
       admissions: 'https://www.senecapolytechnic.ca/international.html',
+      instagram: 'https://www.instagram.com/senecapoly/',
+      youtube: 'https://www.youtube.com/@SenecaPoly',
+      linkedin: 'https://www.linkedin.com/school/senecapoly/',
     },
     campus: {
       neighborhoodSafety: 9,

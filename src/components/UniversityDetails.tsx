@@ -6,11 +6,29 @@ import {
 } from 'lucide-react';
 import type { ApplicantProfile, University } from '../types';
 import { estimateWithProjections } from '../../shared/logic/chance.js';
-import { universitiesApi, aiApi, ApiError, type NewsAnalysis, type SocialAnalysis } from '../lib/api';
+import { universitiesApi, aiApi, type NewsAnalysis, type SocialAnalysis } from '../lib/api';
+import { errorText } from '../lib/errorText';
 import { useI18n } from '../i18n/I18nContext';
 import { ChanceScale } from './radar/parts';
 import { freshness } from '../utils/route';
+import { testPolicyText } from '../utils/testPolicy';
 import { formatDate } from './planner/ui';
+import { OFFICIAL_KINDS, OFFICIAL_SOURCES } from '../../shared/data/sources.js';
+
+/** Kazakhstan's registries and exam sites by the kind of institution; abroad — the sources of the country. */
+const KZ_SOURCES: Record<string, string[]> = {
+  school: ['nis_admission', 'bilemtihan', 'daryn', 'nobd', 'mektep_pro'],
+  college: ['egov', 'enic_kz', 'fincenter'],
+  university: ['testcenter', 'egov', 'enic_kz', 'epvo'],
+};
+function sourcesFor(uni: University) {
+  if (uni.id === 'uwc') return OFFICIAL_SOURCES.filter((s) => s.id === 'uwc_kz');
+  if (uni.region === 'kazakhstan') {
+    const ids = KZ_SOURCES[uni.category || 'university'] || KZ_SOURCES.university;
+    return ids.flatMap((id) => OFFICIAL_SOURCES.filter((s) => s.id === id));
+  }
+  return OFFICIAL_SOURCES.filter((s) => s.country === uni.country).slice(0, 4);
+}
 
 interface UniversityDetailsProps {
   uni: University;
@@ -40,7 +58,13 @@ const Linkedin = ({ className }: { className?: string }) => (
   </svg>
 );
 
-const TikTokIcon = ({ className }: { className?: string }) => (
+const Facebook = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M18 2h-3a5 5 0 0 0-5 5v3H7v4h3v8h4v-8h3l1-4h-4V7a1 1 0 0 1 1-1h3z" />
+  </svg>
+);
+
+const TikTokIcon =({ className }: { className?: string }) => (
   <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
     <path d="M12.5 2h3.1c.2 1.7 1.2 3.3 2.7 4.1.8.5 1.7.7 2.7.7v3.1c-1.9 0-3.7-.6-5.2-1.6v7.2A6.5 6.5 0 1 1 9.3 9v3.2a3.4 3.4 0 1 0 3.2 3.4V2z" />
   </svg>
@@ -91,7 +115,7 @@ export const UniversityDetails: React.FC<UniversityDetailsProps> = ({ uni, profi
   const estimate = useMemo(() => estimateWithProjections(profile, uni), [profile, uni]);
   const fresh = useMemo(() => freshness(uni), [uni]);
 
-  const describeError = (e: unknown) => (e instanceof ApiError ? (e.code === 'NETWORK' ? t('common.backendOffline') : e.message) : t('common.error'));
+  const describeError = (e: unknown) => errorText(e, t, lang);
 
   const loadNews = async () => {
     setLoadingNews(true);
@@ -137,22 +161,14 @@ export const UniversityDetails: React.FC<UniversityDetailsProps> = ({ uni, profi
   };
 
   const links = uni.links;
+  const checkSources = useMemo(() => sourcesFor(uni), [uni]);
   const safety = uni.campus?.neighborhoodSafety ?? 0;
   const safetyTone = safety >= 8 ? 'bg-emerald-500' : safety >= 6 ? 'bg-amber-500' : 'bg-rose-500';
   const probTone = estimate.probability >= 60 ? 'text-emerald-700 dark:text-emerald-300' : estimate.probability >= 30 ? 'text-blue-700 dark:text-blue-300' : 'text-slate-700 dark:text-zinc-200';
 
   return (
     <div className="px-5 sm:px-6 pb-6 pt-5 space-y-3 animate-fadeIn border-t border-[var(--line)]">
-      <div className="flex flex-wrap items-center gap-1.5 pb-1">
-        <span className="ar-badge ar-badge-blue">
-          {uni.category === 'school' ? t('category.school') : uni.category === 'college' ? t('category.college') : t('category.university')}
-        </span>
-        {uni.gradeLevel && (
-          <span className="ar-badge whitespace-normal">
-            {uni.gradeLevel}
-          </span>
-        )}
-      </div>
+      {/* The kind of institution and the grades it takes are on the card above — not repeated here */}
 
       {/* Translated description (kk/en) */}
       {lang !== 'ru' && (
@@ -178,13 +194,14 @@ export const UniversityDetails: React.FC<UniversityDetailsProps> = ({ uni, profi
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 mr-1">{t('uni.links')}:</span>
           {[
-            [links.website, Globe, 'Website'],
-            [links.admissions, ExternalLink, 'Admissions'],
+            [links.website, Globe, t('uni.link.website')],
+            [links.admissions, ExternalLink, t('uni.link.admissions')],
             [links.instagram, Instagram, 'Instagram'],
             [links.tiktok, TikTokIcon, 'TikTok'],
             [links.youtube, Youtube, 'YouTube'],
             [links.telegram, Send, 'Telegram'],
             [links.linkedin, Linkedin, 'LinkedIn'],
+            [links.facebook, Facebook, 'Facebook'],
           ]
             .filter(([href]) => Boolean(href))
             .map(([href, Icon, label]) => {
@@ -202,6 +219,24 @@ export const UniversityDetails: React.FC<UniversityDetailsProps> = ({ uni, profi
                 </a>
               );
             })}
+        </div>
+      )}
+
+      {/* Where to check the facts: registries, exam sites and state portals for this kind of institution */}
+      {checkSources.length > 0 && (
+        <div className="rounded-xl border border-[var(--line)] p-4">
+          <p className="text-xs font-semibold text-slate-600 dark:text-zinc-300">{t('uni.whereToCheck')}</p>
+          <ul className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-x-5 gap-y-2">
+            {checkSources.map((s) => (
+              <li key={s.id} className="min-w-0 text-xs leading-relaxed">
+                <a href={s.url} target="_blank" rel="noreferrer" className="ar-link font-medium">
+                  {tx(s.name)}
+                </a>
+                {!OFFICIAL_KINDS.includes(s.kind) && <span className="ar-badge ml-1.5">{t('route.sources.helper')}</span>}
+                <span className="block text-slate-500 dark:text-zinc-400">{tx(s.what)}</span>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
@@ -230,9 +265,10 @@ export const UniversityDetails: React.FC<UniversityDetailsProps> = ({ uni, profi
             <summary className="cursor-pointer text-slate-500 hover:text-slate-800 dark:text-zinc-400 dark:hover:text-white">{t('uni.chanceFactors')} ({estimate.factors.length})</summary>
             <ul className="mt-1.5 space-y-1">
               {estimate.factors.map((f, i) => (
-                <li key={i} className="flex items-start justify-between gap-2">
+                // An arrow, not «+12»: what helps and what holds back, without the points of the model
+                <li key={i} className="flex items-start gap-1.5">
+                  <span aria-hidden className={`shrink-0 font-semibold ${f.impact > 0 ? 'text-emerald-700 dark:text-emerald-300' : f.impact < 0 ? 'text-rose-700 dark:text-rose-300' : 'text-slate-400 dark:text-zinc-500'}`}>{f.impact > 0 ? '↑' : f.impact < 0 ? '↓' : '•'}</span>
                   <span className="text-slate-700 dark:text-zinc-300">{tx(f.note)}</span>
-                  <span className={`tabular-nums font-semibold shrink-0 ${f.impact >= 0 ? 'text-emerald-700 dark:text-emerald-300' : 'text-rose-700 dark:text-rose-300'}`}>{f.impact > 0 ? '+' : ''}{f.impact}</span>
                 </li>
               ))}
             </ul>
@@ -252,23 +288,27 @@ export const UniversityDetails: React.FC<UniversityDetailsProps> = ({ uni, profi
 
         <div className="p-4 rounded-xl bg-[var(--surface-raised)] border border-[var(--line)] space-y-2 min-w-0">
           <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-zinc-300"><BookOpen className="w-3.5 h-3.5 text-slate-500 dark:text-zinc-400" /> {t('uni.testPolicy')}</span>
-          <div className="text-sm font-semibold text-slate-900 dark:text-white">{t(`uni.testPolicy.${uni.admissions?.testPolicy || 'optional'}`)}</div>
+          <div className="text-sm font-semibold text-slate-900 dark:text-white leading-snug">{testPolicyText(uni, t) || t('uni.testPolicy.unknown')}</div>
           {uni.stats && (
-            <div className="text-xs text-slate-600 dark:text-zinc-400 space-y-0.5">
-              {uni.stats.avgSat && <div>SAT: {uni.stats.avgSat}</div>}
+            <div className="text-xs text-slate-600 dark:text-zinc-400 space-y-1 pt-1">
+              {/* Every number is named: «3%» and «20:1» next to an icon told nothing */}
+              {uni.stats.avgSat && <div>{t('uni.stat.sat')}: <span className="font-semibold tabular-nums text-slate-800 dark:text-zinc-200">{uni.stats.avgSat}</span></div>}
               {uni.stats.internationalShare && (
-                <div className="flex items-center gap-1.5">
-                  <Globe className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 shrink-0" /> {uni.stats.internationalShare}
+                <div className="flex items-start gap-1.5">
+                  <Globe className="w-3.5 h-3.5 mt-0.5 text-slate-400 dark:text-zinc-500 shrink-0" />
+                  <span>{t('uni.stat.international')}: <span className="font-semibold tabular-nums text-slate-800 dark:text-zinc-200">{uni.stats.internationalShare}</span></span>
                 </div>
               )}
               {uni.stats.studentFacultyRatio && (
-                <div className="flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 shrink-0" /> {uni.stats.studentFacultyRatio}
+                <div className="flex items-start gap-1.5">
+                  <Users className="w-3.5 h-3.5 mt-0.5 text-slate-400 dark:text-zinc-500 shrink-0" />
+                  <span>{t('uni.stat.ratio')}: <span className="font-semibold tabular-nums text-slate-800 dark:text-zinc-200">{uni.stats.studentFacultyRatio}</span></span>
                 </div>
               )}
               {uni.stats.graduateEmployment && (
-                <div className="flex items-center gap-1.5">
-                  <Briefcase className="w-3.5 h-3.5 text-slate-400 dark:text-zinc-500 shrink-0" /> {uni.stats.graduateEmployment}
+                <div className="flex items-start gap-1.5">
+                  <Briefcase className="w-3.5 h-3.5 mt-0.5 text-slate-400 dark:text-zinc-500 shrink-0" />
+                  <span>{t('uni.stat.employment')}: <span className="font-semibold tabular-nums text-slate-800 dark:text-zinc-200">{uni.stats.graduateEmployment}</span></span>
                 </div>
               )}
             </div>
@@ -286,7 +326,7 @@ export const UniversityDetails: React.FC<UniversityDetailsProps> = ({ uni, profi
                 {Object.entries(estimate.projections).map(([key, arr]) =>
                   (arr as { score: number; probability: number }[]).map((p) => (
                     <span key={`${key}-${p.score}`} className="px-2 py-1 rounded-lg bg-white border border-blue-100 dark:border-blue-500/20 text-slate-800 dark:text-zinc-200 tabular-nums">
-                      {key === 'ifIelts' ? 'IELTS' : key === 'ifSat' ? 'SAT' : 'ЕНТ'} {p.score} → <strong className="font-semibold">{p.probability}%</strong>
+                      {key === 'ifIelts' ? 'IELTS' : key === 'ifSat' ? 'SAT' : t('uni.testPolicy.unt')} {p.score} → <strong className="font-semibold">{p.probability}%</strong>
                     </span>
                   )),
                 )}
@@ -422,7 +462,7 @@ export const UniversityDetails: React.FC<UniversityDetailsProps> = ({ uni, profi
 
       <div className="flex items-center gap-1.5 text-[11px] text-slate-400 dark:text-zinc-500">
         <BarChart3 className="w-3 h-3" />
-        {uni.worldRank} {uni.founded ? `· ${uni.founded}` : ''} {uni.type ? `· ${uni.type}` : ''}
+        {[uni.worldRank, uni.founded ? t('uni.founded', { year: uni.founded }) : '', uni.type ? t(`uni.type.${uni.type}`) : ''].filter(Boolean).join(' · ')}
       </div>
     </div>
   );

@@ -20,6 +20,7 @@ import type {
   FitTier,
   Olympiad,
   OlympiadAdvice,
+  OlympiadAsk,
   PortfolioEvaluation,
   PortfolioFieldId,
   PortfolioItem,
@@ -216,6 +217,8 @@ export interface UserAccount {
   createdAt: string;
   isEmailVerified?: boolean;
   preferredLanguage?: AppLanguage;
+  /** 'admin' only for ADMIN_EMAILS with a verified address — decided by the server, which also guards every admin call. */
+  role?: 'admin' | 'user';
 }
 
 export interface AuthResponse {
@@ -248,6 +251,14 @@ export const authApi = {
   updateMe: (patch: Partial<Pick<UserAccount, 'firstName' | 'lastName' | 'age' | 'grade' | 'targetTrack' | 'preferredLanguage'>>) =>
     request<{ user: UserAccount }>('/auth/me', { method: 'PATCH', body: patch }),
   deleteAccount: () => request<{ success: boolean }>('/auth/me', { method: 'DELETE' }),
+  /** Confirm the signed-in account's address: a code to the e-mail, then the code. */
+  sendVerifyEmail: () => request<{ success: boolean; alreadyVerified?: boolean; delivered?: boolean; devCode?: string; ttlMinutes?: number }>('/auth/me/verify-email/send', { method: 'POST' }),
+  verifyEmail: (code: string) => request<{ user: UserAccount }>('/auth/me/verify-email', { method: 'POST', body: { code } }),
+  /** Signs the account out everywhere; the caller signs in again. */
+  changePassword: (currentPassword: string, newPassword: string) => request<{ success: boolean }>('/auth/change-password', { method: 'POST', body: { currentPassword, newPassword } }),
+  /** Forgotten password: the same answer whether or not the address has an account. */
+  requestPasswordReset: (email: string) => request<{ success: boolean; ttlMinutes: number; devCode?: string }>('/auth/password-reset/request', { method: 'POST', body: { email } }),
+  confirmPasswordReset: (email: string, code: string, password: string) => request<{ success: boolean }>('/auth/password-reset/confirm', { method: 'POST', body: { email, code, password } }),
   getProfile: () => request<{ profile: ApplicantProfile | null; updatedAt: string | null }>('/auth/profile'),
   saveProfile: (profile: ApplicantProfile) => request<{ profile: ApplicantProfile; updatedAt: string }>('/auth/profile', { method: 'PUT', body: { profile } }),
 };
@@ -638,13 +649,13 @@ export const olympiadsApi = {
       .join('&');
     return request<{ total: number; items: Olympiad[]; subjects: { id: string; label: string }[]; categories: Record<string, string> }>(`/olympiads${qs ? `?${qs}` : ''}`);
   },
-  recommend: (profile: ApplicantProfile | null, limit = 12) =>
+  recommend: (profile: ApplicantProfile | null, limit = 12, ask?: OlympiadAsk) =>
     request<{ items: Olympiad[]; calendar: { month: string; items: { id: string; shortName: string; phase: 'registration' | 'active'; url: string }[] }[] }>('/olympiads/recommend', {
       method: 'POST',
-      body: { profile, limit },
+      body: { profile, limit, ask },
     }),
-  advice: (profile: ApplicantProfile | null, language: AppLanguage, limit = 8) =>
-    request<OlympiadAdvice>('/olympiads/advice', { method: 'POST', body: { profile, language, limit, uiState: getUiState() }, timeoutMs: 150_000 }),
+  advice: (profile: ApplicantProfile | null, language: AppLanguage, limit = 8, ask?: OlympiadAsk) =>
+    request<OlympiadAdvice>('/olympiads/advice', { method: 'POST', body: { profile, language, limit, ask, uiState: getUiState() }, timeoutMs: 150_000 }),
 };
 
 // ---------------------------------------------------------------------------
@@ -668,6 +679,8 @@ export type ChatStreamEvent =
   | { type: 'sources'; items: { id: string; name: string; url: string }[] }
   | { type: 'done'; model: string; provider?: string; sources: { id: string; name: string; url: string }[]; messageId?: string | null; intents?: string[] }
   | { type: 'suggestions'; items: string[] }
+  /** The use starts to look like misuse (frequency, repetition, off-purpose requests): a warning before any slowdown */
+  | { type: 'notice'; code: 'AI_WARNING'; level: string; message: string }
   | { type: 'error'; message: string; code?: string };
 
 /**
@@ -696,7 +709,7 @@ export async function chatStream(
     if (res.status === 401 && token) setToken(null);
     if (!res.ok && res.status !== 404) {
       const data = await res.json().catch(() => null);
-      throw new ApiError(res.status, data?.error || `HTTP ${res.status}`, data?.code || 'HTTP_ERROR');
+      throw new ApiError(res.status, data?.error || `HTTP ${res.status}`, data?.code || 'HTTP_ERROR', data?.details);
     }
     const plain = await aiApi.chat(message, profile, language);
     onEvent({ type: 'token', text: plain.reply });

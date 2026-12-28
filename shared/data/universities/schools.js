@@ -45,9 +45,10 @@ export const SCHOOLS_DATABASE = [
     links: {
       website: 'https://nis.edu.kz',
       admissions: 'https://www.nis.edu.kz/',
-      instagram: 'https://www.instagram.com/nisedukz/',
-      youtube: 'https://www.youtube.com/@nisedukz',
-      telegram: 'https://t.me/nisedukz',
+      instagram: 'https://www.instagram.com/nis_qazaqstan/',
+      youtube: 'https://www.youtube.com/@nis_qazaqstan',
+      telegram: 'https://t.me/official_nis',
+      facebook: 'https://www.facebook.com/OfficialNIS',
     },
     campus: {
       neighborhoodSafety: 10,
@@ -119,8 +120,9 @@ export const SCHOOLS_DATABASE = [
     links: {
       website: 'https://fizmat.kz',
       admissions: 'https://fizmat.kz/',
-      instagram: 'https://www.instagram.com/fizmat.kz/',
-      telegram: 'https://t.me/fizmatkz',
+      instagram: 'https://www.instagram.com/fizmat_almaty/',
+      facebook: 'https://www.facebook.com/FizMatAlmaty/',
+      linkedin: 'https://www.linkedin.com/company/fizmat/',
     },
     campus: {
       neighborhoodSafety: 9,
@@ -191,8 +193,8 @@ export const SCHOOLS_DATABASE = [
     officialPortalUrl: 'https://bil.edu.kz',
     links: {
       website: 'https://bil.edu.kz',
-      admissions: 'https://bil.edu.kz/',
-      instagram: 'https://www.instagram.com/bilimedukz/',
+      admissions: 'https://bilemtihan.kz/',
+      instagram: 'https://www.instagram.com/bil.edu.kz/',
     },
     campus: {
       neighborhoodSafety: 10,
@@ -266,6 +268,9 @@ export const SCHOOLS_DATABASE = [
       website: 'https://www.haileybury.kz',
       admissions: 'https://www.haileybury.kz/en',
       instagram: 'https://www.instagram.com/haileyburyastana/',
+      telegram: 'https://t.me/HaileyburyAstana',
+      youtube: 'https://www.youtube.com/user/HaileyburyAstana',
+      tiktok: 'https://www.tiktok.com/@haileyburyalmaty',
       linkedin: 'https://www.linkedin.com/school/haileybury-almaty/',
     },
     campus: {
@@ -315,7 +320,7 @@ export const SCHOOLS_DATABASE = [
     description: 'Инновационная частная школа нового поколения с сингапурской методикой преподавания естественно-научных дисциплин. Сильнейшая олимпиадная подготовка, углубленное программирование, лаборатории биотеха и ранняя профориентация.',
     logo: '⚛️',
     coverImage: 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=800&q=80',
-    flagshipPrograms: ['Singapore Math & Science', 'Олимпиадное программирование', 'STEM-инженерия и робототехника', 'Pre-AP & Advanced Studies'],
+    flagshipPrograms: ['Сингапурская математика и естественные науки', 'Олимпиадное программирование', 'STEM-инженерия и робототехника', 'Pre-AP & Advanced Studies'],
     supportedMajors: ['cs_ai', 'software_eng', 'robotics', 'engineering', 'natural_sciences', 'data_science'],
     tuitionUSDPerYear: 7500,
     livingCostUSDPerYear: 0,
@@ -338,7 +343,9 @@ export const SCHOOLS_DATABASE = [
     links: {
       website: 'https://quantum.edu.kz/',
       admissions: 'https://quantum.edu.kz/',
-      instagram: 'https://www.instagram.com/quantumschool.kz/',
+      instagram: 'https://www.instagram.com/quantumstem/',
+      tiktok: 'https://www.tiktok.com/@quantumstem',
+      youtube: 'https://www.youtube.com/@QuantumSTEMSchool',
     },
     campus: {
       neighborhoodSafety: 9,
@@ -410,7 +417,6 @@ export const SCHOOLS_DATABASE = [
     links: {
       website: 'https://tamos-education.kz',
       admissions: 'https://tamos-education.kz/ru/',
-      instagram: 'https://www.instagram.com/tamos_education/',
     },
     campus: {
       neighborhoodSafety: 9,
@@ -482,7 +488,9 @@ export const SCHOOLS_DATABASE = [
     links: {
       website: 'https://miras.kz',
       admissions: 'https://miras.kz/',
-      instagram: 'https://www.instagram.com/miras_school_almaty/',
+      instagram: 'https://www.instagram.com/mirasschoolalmaty/',
+      tiktok: 'https://www.tiktok.com/@miras_school_almaty',
+      facebook: 'https://www.facebook.com/MirasSchoolAlmaty/',
     },
     campus: {
       neighborhoodSafety: 10,
@@ -555,7 +563,9 @@ export const SCHOOLS_DATABASE = [
     officialPortalUrl: 'https://www.rosey.ch',
     links: {
       website: 'https://www.rosey.ch',
-      admissions: 'https://www.exeter.edu/admissions-and-financial-aid',
+      admissions: 'https://www.rosey.ch/',
+      instagram: 'https://www.instagram.com/institutlerosey/',
+      facebook: 'https://www.facebook.com/institutlerosey/',
     },
     campus: {
       neighborhoodSafety: 10,

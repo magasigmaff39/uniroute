@@ -1,5 +1,6 @@
 // «Заявки»: one card per university of the list — where the application stands, how the documents are
 // submitted, the next important date, notes, and the official page to submit on.
+import { uniName } from '../../utils/uniName';
 import React, { useState } from 'react';
 import { ExternalLink, MessageSquareText, Plus, StickyNote, Trash2 } from 'lucide-react';
 import type { ApplicationStatus, SubmissionChannel } from '../../types';
@@ -73,7 +74,7 @@ export const ApplicationsTab: React.FC<RouteActions> = ({ view, route, updateApp
                 <UniversityCrest uni={it.uni} size={40} rounded="rounded-lg" />
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{it.uni.name}</p>
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{uniName(it.uni)}</p>
                     {isPrimary && <span className="ar-badge ar-badge-signal">{t('route.app.primary')}</span>}
                     {isBackup && <span className="ar-badge">{t('route.app.backup')}</span>}
                   </div>

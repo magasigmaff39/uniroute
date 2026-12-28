@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { asyncHandler, badRequest, notFound } from '../utils/errors.js';
 import { requireObject } from '../utils/validate.js';
-import { aiLimiter } from '../middleware/rateLimit.js';
+import { aiGuard } from '../middleware/aiGuard.js';
 import { UNIVERSITY_DATABASE, UNIVERSITY_BY_ID, UNIVERSITY_COUNTS } from '../../shared/data/universities/index.js';
 import { UNIVERSAL_LIKES, UNIVERSAL_DISLIKES, COMMON_INCONVENIENCES, DOCUMENT_CHECKLIST, PREP_PLANS, ADMISSIONS_CALENDAR } from '../../shared/data/admissionsKnowledge.js';
 import { estimateWithProjections, estimateForAll } from '../../shared/logic/chance.js';
@@ -127,7 +127,7 @@ universitiesRouter.get(
 
 universitiesRouter.get(
   '/:id/news/analysis',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
     res.json(await analyzeUniversityNews(loadUni(req), { language: pickLang(req) }));
   }),
@@ -142,7 +142,7 @@ universitiesRouter.get(
 
 universitiesRouter.get(
   '/:id/social/analysis',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
     res.json(await analyzeUniversitySocial(loadUni(req), { language: pickLang(req) }));
   }),

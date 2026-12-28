@@ -3,7 +3,6 @@
 // context) with an automatic revision → follow-up suggestions → memory update.
 import crypto from 'node:crypto';
 import { UNIVERSITY_DATABASE, UNIVERSITY_BY_ID } from '../../shared/data/universities/index.js';
-import { OLYMPIAD_DATABASE } from '../../shared/data/olympiads.js';
 import { ADMISSIONS_CALENDAR, PREP_PLANS } from '../../shared/data/admissionsKnowledge.js';
 import { estimateWithProjections } from '../../shared/logic/chance.js';
 import { parseRuDeadline, daysUntil } from '../../shared/logic/dates.js';
@@ -12,7 +11,9 @@ import { getStore, nowIso } from '../db/store.js';
 import { buildUserContext, renderContext } from './context.service.js';
 import { getMemory, updateMemory, renderMemory } from './memory.service.js';
 import { getSectorNews } from './news.service.js';
-import { persona, knowledgeBase, selectRelevantUniversities, summarizeUniversityCompact, langName, localAdvisorFallback } from './ai.service.js';
+import { persona, knowledgeBase, selectRelevantUniversities, summarizeUniversityCompact, summarizeOlympiadCompact, langName, localAdvisorFallback, COMPETITION_WORDS } from './ai.service.js';
+import { recommendOlympiads, mentionedCompetitions, labelSubject, wishesOf } from './olympiad.service.js';
+import { topicsOf, gradeFromText } from '../../shared/logic/competitions.js';
 import { config } from '../config.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -77,7 +78,7 @@ const INTENTS = [
   { id: 'chance', re: /шанс|вероятн|поступлю|пройду|chance|odds|likely|мүмкіндік|өтем бе|реально ли/i },
   { id: 'compare', re: /сравни|или|vs|versus|что лучше|compare|which is better|салыстыр|қайсысы жақсы/i },
   { id: 'essay', re: /эссе|мотивац|personal statement|essay|statement of purpose|письмо|рекомендац/i },
-  { id: 'olympiad', re: /олимпиад|конкурс|хакатон|соревнован|olympiad|competition|hackathon|isef|izho|дарын|codeforces|жарыс|байқау/i },
+  { id: 'olympiad', re: COMPETITION_WORDS },
   { id: 'portfolio', re: /портфолио|достижен|активност|внеучеб|extracurricular|portfolio|activities|волонт|лидерств/i },
   { id: 'finance', re: /грант|стипенд|бесплатн|стоимост|деньги|бюджет|дорого|оплат|grant|scholarship|tuition|cost|afford|ақы|тегін|стипендия/i },
   { id: 'tests', re: /ielts|toefl|sat|act|ент|ұбт|nuet|экзамен|тест|балл|score|band|exam/i },
@@ -118,7 +119,7 @@ const CONTRACTS = {
   essay:
     'Опирайся на реальные факты из портфолио и анкеты — предлагай конкретные сюжеты и формулировки, отмечай, чего в эссе быть не должно. Если просят написать текст — пиши в голосе абитуриента, без клише.',
   olympiad:
-    'Рекомендуй только конкурсы из каталога (со ссылками), по приоритету для целевых вузов; укажи месяцы регистрации, уровень сложности и что даст победа. Учитывай класс и текущий уровень.',
+    'Назови 3–5 конкретных соревнований из блока «Подбор соревнований» и каталога (со ссылками): первым — то, с чего можно начать уже в этом учебном году, затем следующий уровень и цель на год-два. Для каждого: для какого класса, лично или в команде (нужны ли наставник и оборудование), когда регистрация, сколько стоит, как участвовать из Казахстана и что это даст при поступлении. Если в вопросе названа тема (робототехника, программирование, биология…) — отвечай только по ней. Учитывай класс и текущий уровень; не называй соревнований, которых нет в каталоге.',
   portfolio:
     'Оценивай как ридер приёмной комиссии: что сильно, чего не хватает для целевых вузов, 3–5 конкретных действий с дедлайнами. Ссылайся на конкретные записи портфолио.',
   finance:
@@ -144,8 +145,22 @@ const CONTRACTS = {
 // Computed facts (never let the model do arithmetic it can get wrong)
 // ---------------------------------------------------------------------------
 
+/** What the question itself says about the competitions wanted: a theme, a class («сыну 10 лет», «для 5 класса») and wishes («бесплатно», «онлайн», «в команде»). */
+function competitionAsk(message) {
+  const grade = gradeFromText(message);
+  return { focus: topicsOf(message), wishes: wishesOf(message), ...(grade ? { grade } : {}) };
+}
+
 function computedFacts({ profile, focus, intents, message }) {
   const lines = [`Сегодня: ${today()}.`];
+  if (intents.includes('olympiad')) {
+    const ask = competitionAsk(message);
+    const named = mentionedCompetitions(message);
+    const recs = recommendOlympiads(profile, { limit: 8, ...ask });
+    const about = [ask.grade ? `${ask.grade} класс` : '', ask.focus.map(labelSubject).join(', ')].filter(Boolean).join('; ');
+    if (named.length) lines.push('Соревнования, названные в вопросе:', ...named.slice(0, 4).map((o) => `${summarizeOlympiadCompact(o)} Кто может участвовать: ${o.eligibility} Этапы: ${o.timeline.stages}. Совет: ${o.tips}`));
+    if (recs.length) lines.push(`Подбор соревнований для этого абитуриента${about ? ` по вопросу (${about})` : ''} — лучшие первыми:`, ...recs.map((r) => `${summarizeOlympiadCompact(r.olympiad)} Соответствие ${r.fit}%: ${r.reasons.slice(0, 2).join('; ')}.`));
+  }
   const targetIds = new Set([...(profile?.targetUniversityIds || []), ...focus.map((u) => u.id)]);
   const unis = [...targetIds].map((id) => UNIVERSITY_BY_ID.get(id)).filter(Boolean).slice(0, 10);
 
@@ -179,8 +194,12 @@ function computedFacts({ profile, focus, intents, message }) {
 
   if (intents.includes('olympiad') || intents.includes('plan') || intents.includes('portfolio')) {
     const month = new Date().getMonth() + 1;
-    const soon = OLYMPIAD_DATABASE.filter((o) => o.monthsActive.includes(month) || o.monthsActive.includes((month % 12) + 1)).slice(0, 12);
-    if (soon.length) lines.push('Конкурсы, активные в ближайшие 2 месяца:', ...soon.map((o) => `- ${o.shortName} [${o.id}]: ${o.timeline.registration}; финал ${o.timeline.finals}; ${o.officialUrl}`));
+    // Of the competitions this applicant can enter, the ones whose season is on now or starts next month.
+    const soon = recommendOlympiads(profile, { limit: 60, ...competitionAsk(message) })
+      .map((r) => r.olympiad)
+      .filter((o) => o.monthsActive.includes(month) || o.monthsActive.includes((month % 12) + 1))
+      .slice(0, 10);
+    if (soon.length) lines.push('Соревнования, сезон которых идёт сейчас или начнётся в следующем месяце:', ...soon.map((o) => `- ${o.shortName} [${o.id}]: ${o.timeline.registration}; финал ${o.timeline.finals}; ${o.officialUrl}`));
   }
   if (intents.includes('deadline') || intents.includes('plan')) {
     const upcoming = ADMISSIONS_CALENDAR.filter((e) => e.date >= today()).slice(0, 10);
@@ -238,7 +257,9 @@ Good answer:
 
 async function prepare({ userId, guestId, message, profile, uiState, language, includeNews }) {
   const [ctx, memory, history] = await Promise.all([buildUserContext({ userId, profile, uiState }), getMemory({ userId, guestId }), loadHistory({ userId, guestId, limit: 12 })]);
-  const intents = detectIntents(message);
+  // A competition named without the word «соревнование» («что такое VEX?») is still a question about competitions.
+  const detected = detectIntents(message);
+  const intents = detected.includes('olympiad') || !mentionedCompetitions(message).length ? detected : [...detected.filter((i) => i !== 'general'), 'olympiad'];
   const focus = selectRelevantUniversities(ctx.profile, message, { limit: 8, extraIds: [...(uiState?.selectedForCompare || []), ...(uiState?.viewingUniversityId ? [uiState.viewingUniversityId] : [])] });
   const facts = computedFacts({ profile: ctx.profile, focus, intents, message });
 
@@ -262,6 +283,8 @@ async function prepare({ userId, guestId, message, profile, uiState, language, i
   // Programmes, scholarships and language data for the applicant's goal (or the one the question is about).
   const goal = ctx.profile?.studyGoal || (intents.includes('graduate') ? 'master' : intents.includes('language') ? 'language' : null);
   const memoryBlock = renderMemory(memory);
+  // The whole catalogue goes to questions about competitions, the portfolio and plans; the rest get a short personal list.
+  const olympiadPicks = intents.some((i) => ['olympiad', 'portfolio', 'plan'].includes(i)) ? null : recommendOlympiads(ctx.profile, { limit: 8, ...competitionAsk(message) }).map((r) => r.olympiad);
   const system = `${persona(language)}
 
 # КОНТРАКТ ОТВЕТА (тип вопроса: ${intents.join(', ')})
@@ -277,7 +300,7 @@ ${facts}
 ${renderContext(ctx, { detail: 'full', language })}
 ${memoryBlock ? `\n${memoryBlock}\n` : ''}
 # БАЗА ЗНАНИЙ
-${knowledgeBase({ focusIds: focus.map((u) => u.id), universe, goal })}${newsBlock}`;
+${knowledgeBase({ focusIds: focus.map((u) => u.id), universe, goal, olympiadPicks })}${newsBlock}`;
 
   const messages = [...history.slice(-10).map((h) => ({ role: h.role, content: h.content.slice(0, 3000) })), { role: 'user', content: message }];
   const fallback = {

@@ -9,6 +9,7 @@
     "dev:server": "node --watch server/index.js",
     "server": "node server/index.js",
     "build": "tsc -b && vite build",
+    "test": "node --test --test-concurrency=1 \"server/tests/*.test.js\"",
     "start": "node server/index.js",
     "lint": "oxlint",
     "preview": "vite preview",

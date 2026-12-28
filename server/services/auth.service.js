@@ -6,8 +6,13 @@ import { getStore, nowIso } from '../db/store.js';
 import { config } from '../config.js';
 import { badRequest, conflict, unauthorized, HttpError } from '../utils/errors.js';
 import { deleteFile } from '../storage/files.js';
+import { activeBlock, assertLoginAllowed, blockedError, isAdminUser, logSecurityEvent, recordLoginFailure, recordLoginSuccess } from './security.service.js';
 
 const SCRYPT_PARAMS = { N: 16384, r: 8, p: 1 };
+/** New passwords: at least 8 characters (NIST SP 800-63B). Existing shorter passwords still sign in. */
+export const MIN_PASSWORD = 8;
+/** Hashed for an unknown e-mail too, so the response time does not tell whether an account exists. */
+const DUMMY_SALT = crypto.randomBytes(16).toString('hex');
 export const GRADES = ['grade_7', 'grade_8', 'grade_9', 'grade_10', 'grade_11', 'grade_12', 'college', 'gap_year'];
 export const TARGET_TRACKS = ['university', 'college', 'school', 'all'];
 export const LANGUAGES = ['kk', 'en', 'ru'];
@@ -45,6 +50,7 @@ export function toPublicUser(doc) {
     lastLoginAt: doc.lastLoginAt || null,
     isEmailVerified: Boolean(doc.isEmailVerified),
     preferredLanguage: doc.preferredLanguage || 'ru',
+    role: isAdminUser(doc) ? 'admin' : 'user',
   };
 }
 
@@ -102,7 +108,7 @@ function newUserId() {
 }
 
 export async function registerUser({ firstName, lastName, email, age, grade, targetTrack, password, isEmailVerified, preferredLanguage, userAgent }) {
-  if (!password || password.length < 6) throw badRequest('Пароль должен содержать не менее 6 символов', 'WEAK_PASSWORD');
+  if (!password || password.length < MIN_PASSWORD) throw badRequest(`Пароль должен содержать не менее ${MIN_PASSWORD} символов`, 'WEAK_PASSWORD');
   if (password.length > 128) throw badRequest('Пароль слишком длинный', 'WEAK_PASSWORD');
   email = String(email).toLowerCase();
   if (await findUserByEmail(email)) throw conflict('Аккаунт с таким email уже зарегистрирован', 'EMAIL_TAKEN');
@@ -134,13 +140,23 @@ export async function registerUser({ firstName, lastName, email, age, grade, tar
 }
 
 export async function loginUser({ email, password, userAgent }) {
+  // Locked after repeated failures (per account and per address) — checked before the password is even looked at.
+  await assertLoginAllowed(email);
   const doc = await findUserByEmail(email);
-  // Same message for unknown email and wrong password — do not leak which one it was.
-  if (!doc || !verifyPassword(password, doc.passwordSalt, doc.passwordHash)) {
+  // Same message and the same work for an unknown email and a wrong password — do not leak which one it was.
+  const ok = doc ? verifyPassword(password, doc.passwordSalt, doc.passwordHash) : (hashPassword(String(password), DUMMY_SALT), false);
+  if (!ok) {
+    await recordLoginFailure(email);
     throw unauthorized('Неверный email или пароль', 'INVALID_CREDENTIALS');
   }
+  const block = activeBlock(doc);
+  if (block) {
+    await logSecurityEvent('blocked_access', { severity: 'info', userId: doc.id, email: doc.email, detail: { until: block.until || null }, result: 'rejected' });
+    throw blockedError(block);
+  }
+  const device = await recordLoginSuccess(doc);
   const store = await getStore();
-  const updated = await store.update('users', doc.id, { lastLoginAt: nowIso() });
+  const updated = await store.update('users', doc.id, { lastLoginAt: nowIso(), lastSeenAt: nowIso(), ...device });
   const session = await createSession(doc.id, userAgent);
   return { user: toPublicUser(updated), session };
 }
@@ -180,13 +196,21 @@ export async function loginWithGoogle({ idToken, userAgent, preferredLanguage })
   const photoUrl = typeof decoded.picture === 'string' ? decoded.picture.slice(0, 500) : null;
 
   if (doc) {
+    const block = activeBlock(doc);
+    if (block) {
+      await logSecurityEvent('blocked_access', { severity: 'info', userId: doc.id, email: doc.email, detail: { until: block.until || null, provider: 'google' }, result: 'rejected' });
+      throw blockedError(block);
+    }
     const providers = Array.from(new Set([...(doc.providers || ['password']), 'google']));
+    const device = await recordLoginSuccess(doc);
     doc = await store.update('users', doc.id, {
       providers,
       googleUid: decoded.uid,
       photoUrl: doc.photoUrl || photoUrl,
       isEmailVerified: true,
       lastLoginAt: now,
+      lastSeenAt: now,
+      ...device,
     });
   } else {
     isNew = true;
@@ -236,10 +260,12 @@ export async function changePassword(userId, currentPassword, newPassword) {
   const doc = await store.get('users', userId);
   if (!doc) throw unauthorized();
   // Google-only accounts may set a first password without knowing a current one.
+  // 400, not 401: the session is valid, only the typed password is wrong (a 401 would sign the client out).
   if (doc.passwordHash && !verifyPassword(currentPassword, doc.passwordSalt, doc.passwordHash)) {
-    throw unauthorized('Текущий пароль неверен', 'INVALID_CREDENTIALS');
+    throw badRequest('Текущий пароль неверен', 'WRONG_PASSWORD');
   }
-  if (!newPassword || newPassword.length < 6) throw badRequest('Новый пароль должен содержать не менее 6 символов', 'WEAK_PASSWORD');
+  if (!newPassword || newPassword.length < MIN_PASSWORD) throw badRequest(`Новый пароль должен содержать не менее ${MIN_PASSWORD} символов`, 'WEAK_PASSWORD');
+  if (newPassword.length > 128) throw badRequest('Пароль слишком длинный', 'WEAK_PASSWORD');
   const { hash, salt } = hashPassword(newPassword);
   await store.update('users', userId, {
     passwordHash: hash,
@@ -247,6 +273,7 @@ export async function changePassword(userId, currentPassword, newPassword) {
     providers: Array.from(new Set([...(doc.providers || []), 'password'])),
   });
   await destroyAllSessions(userId); // log out everywhere
+  await logSecurityEvent('password_changed', { severity: 'info', userId, email: doc.email, result: 'sessions_revoked' });
 }
 
 export async function markEmailVerified(email) {
@@ -261,7 +288,9 @@ export async function deleteAccount(userId) {
   // Uploaded files live outside the document store: remove the binaries before their metadata goes.
   const docs = await store.find('documents', { where: [['userId', '==', userId]] });
   for (const d of docs) if (d.storagePath) await deleteFile(d.storagePath).catch(() => false);
-  for (const col of ['tasks', 'documents', 'portfolio_items', 'chat_messages', 'ai_analyses', 'ai_feedback', 'shares', 'share_comments']) {
+  // Personal data goes with the account. The security log keeps its entries for its retention period
+  // (config.retention.securityLogDays) — they are needed to investigate abuse and expire on their own.
+  for (const col of ['tasks', 'documents', 'portfolio_items', 'chat_messages', 'ai_analyses', 'ai_feedback', 'shares', 'share_comments', 'test_results', 'test_sessions', 'ai_usage', 'ai_daily', 'admin_notes', 'ai_alerts']) {
     await store.removeWhere(col, { where: [['userId', '==', userId]] });
   }
   await store.remove('profiles', userId);

@@ -1,3 +1,4 @@
+import { uniShort } from './utils/uniName';
 import React, { Suspense, useState, useEffect, useMemo, useRef } from 'react';
 import { FileText } from 'lucide-react';
 import { Header } from './components/Header';
@@ -18,6 +19,7 @@ import { lazyNamed } from './utils/lazy';
 import { ALWAYS_OPEN, OPEN_FOR_NON_TEST_GOALS, goalConfig } from './utils/goals';
 import { goalOf } from '../shared/logic/programs.js';
 import { getActiveUser, logoutUser, refreshSession, finishGoogleRedirect, UserAccount } from './lib/auth';
+import { track, trackScreen } from './lib/analytics';
 import { authApi, documentsApi, portfolioApi, setUiState } from './lib/api';
 import { useI18n } from './i18n/I18nContext';
 import { useToast } from './context/ToastContext';
@@ -66,6 +68,7 @@ const NewsModal = lazyNamed(() => import('./components/NewsModal'), 'NewsModal')
 const GrantsSection = lazyNamed(() => import('./components/cabinet/GrantsSection'), 'GrantsSection');
 const AnalysisSection = lazyNamed(() => import('./components/cabinet/AnalysisSection'), 'AnalysisSection');
 const SettingsSection = lazyNamed(() => import('./components/cabinet/SettingsSection'), 'SettingsSection');
+const AdminSection = lazyNamed(() => import('./components/admin/AdminSection'), 'AdminSection');
 const ProfileSection = lazyNamed(() => import('./components/profile/ProfileSection'), 'ProfileSection');
 const ProfileWizard = lazyNamed(() => import('./components/profile/ProfileWizard'), 'ProfileWizard');
 const UniversitiesSection = lazyNamed(() => import('./components/universities/UniversitiesSection'), 'UniversitiesSection');
@@ -150,7 +153,10 @@ function withAccount(profile: ApplicantProfile, user: UserAccount): ApplicantPro
   const own = profile.fieldSources || {};
   const facts = accountFactsOf(user);
   const next = { ...profile };
-  if (!own.name) {
+  // The guest test used to open with the demo persona's name already typed in; whoever finished it that way has
+  // that name in the profile. It was never theirs — the name of the account replaces it.
+  const personaName = profile.name === DEFAULT_PROFILE.name && !profile.firstName;
+  if (!own.name || personaName) {
     next.firstName = user.firstName;
     next.lastName = user.lastName;
     next.name = `${user.firstName} ${user.lastName}`.trim();
@@ -158,6 +164,10 @@ function withAccount(profile: ApplicantProfile, user: UserAccount): ApplicantPro
   if (facts.includes('age') && !own.age && !profile.birthDate) next.age = user.age;
   if (facts.includes('grade') && !own.grade) next.grade = user.grade;
   if (facts.includes('targetTrack') && !own.targetTrack) next.targetTrack = user.targetTrack || profile.targetTrack || 'university';
+  // A score next to «не сдавал» is a leftover of the demo persona an account starts from, never the applicant's own.
+  if (!next.hasIelts) next.ieltsScore = undefined;
+  if (!next.hasSat) next.satScore = undefined;
+  if (!next.hasUnt) next.untScore = undefined;
   return next;
 }
 
@@ -210,6 +220,12 @@ export function App() {
   const [navKey, setNavKey] = useState(0);
 
   const [guestTakingTest, setGuestTakingTest] = useState<boolean>(false);
+
+  // Statistics: which screen is open (the sections have no URLs of their own).
+  const screenName = currentUser ? section : guestTakingTest ? 'guest_test' : 'landing';
+  useEffect(() => {
+    trackScreen(screenName);
+  }, [screenName]);
 
   // The rest of what the applicant told the system lives on the server: portfolio entries and documents.
   const [portfolioItems, setPortfolioItems] = useState<PortfolioItem[]>([]);
@@ -282,7 +298,9 @@ export function App() {
   // Portfolio and documents: loaded once per session and kept current by the pages that change them.
   const regionsKey = profile.targetRegions.join(',');
   const goal = goalOf(profile);
-  const goalCfg = goalConfig(profile.studyGoal);
+  // The test already asks where the applicant is going, so a passed test settles the goal without a second question.
+  const knownGoal: StudyGoal | undefined = profile.studyGoal || (profile.assessmentLevel ? (goal as StudyGoal) : undefined);
+  const goalCfg = goalConfig(knownGoal);
   const userId = currentUser?.id;
   useEffect(() => {
     if (!userId) return;
@@ -392,7 +410,7 @@ export function App() {
   const handleAuthSuccess = async (user: UserAccount, isNew?: boolean) => {
     setCurrentUser(user);
     setIsAuthModalOpen(false);
-    void isNew;
+    track(isNew ? 'sign_up' : 'login');
     // Prefer the profile stored on the server for this account (multi-device); otherwise keep local edits.
     let remoteProfile: Partial<ApplicantProfile> | null = null;
     try {
@@ -455,11 +473,24 @@ export function App() {
       const ids = Array.from(new Set([...(prev.targetUniversityIds || []), id]));
       return withAnswers(prev, { targetUniversityIds: ids, universityPlans: { ...(prev.universityPlans || {}), [id]: plan } }, 'profile');
     });
-    notify(t('uni.added', { name: UNIVERSITY_BY_ID.get(id)?.shortName || id }), 'success');
+    notify(t('uni.added', { name: uniShort(UNIVERSITY_BY_ID.get(id)) || id }), 'success');
   };
-  /** A university of the open world list: kept in the profile itself (name, country, official site) and put on the list. */
+  /**
+   * A university of the open world list, or an institution the applicant typed in by hand: kept in the profile itself
+   * (name, kind, country, official site) and put on the list.
+   */
   const addWorldUniversity = (entry: WorldUniversity, plan: { program?: string; year?: string }) => {
-    const record: WorldUniversity = { id: entry.id, name: entry.name, country: entry.country, countryCode: entry.countryCode, city: entry.city || '', domains: entry.domains.slice(0, 5), web: entry.web };
+    const record: WorldUniversity = {
+      id: entry.id,
+      name: entry.name,
+      country: entry.country,
+      countryCode: entry.countryCode,
+      city: entry.city || '',
+      domains: (entry.domains || []).slice(0, 5),
+      web: entry.web,
+      ...(entry.category ? { category: entry.category } : {}),
+      ...(entry.manual ? { manual: true } : {}),
+    };
     registerWorldUniversities([record]);
     setProfile((prev) => {
       const ids = Array.from(new Set([...(prev.targetUniversityIds || []), record.id]));
@@ -476,7 +507,7 @@ export function App() {
       if (id.startsWith('w_')) patch.customUniversities = (prev.customUniversities || []).filter((c) => c.id !== id);
       return withAnswers(prev, patch, 'profile');
     });
-    notify(t('uni.removed', { name: UNIVERSITY_BY_ID.get(id)?.shortName || id }), 'info');
+    notify(t('uni.removed', { name: uniShort(UNIVERSITY_BY_ID.get(id)) || id }), 'info');
   };
   const toggleMyList = (id: string) => ((profile.targetUniversityIds || []).includes(id) ? removeUniversity(id) : addUniversity(id, { year: profile.targetYear }));
 
@@ -728,6 +759,7 @@ export function App() {
                   onToggleCompare={toggleMyList}
                   onNext={() => setUniTab('compare')}
                   onBack={() => setUniTab('list')}
+                  onAddOwn={() => setIsAddUniOpen(true)}
                 />
               </Suspense>
             }
@@ -935,8 +967,12 @@ export function App() {
             onRetakeTest={() => navigate({ section: 'profile', flow: 'test' })}
             onReset={handleReset}
             onLogout={handleLogout}
+            onUserChange={setCurrentUser}
           />
         );
+
+      case 'admin':
+        return <AdminSection user={currentUser} />;
     }
   };
 
@@ -954,7 +990,7 @@ export function App() {
         badges={{ profile: completeness.percent, urgentDeadlines, openTasks }}
         testPassed={testPassed}
         onOpenEssay={openEssay}
-        goal={profile.studyGoal}
+        goal={knownGoal}
       />
 
       <div className="ar-shell flex-1 flex flex-col min-w-0" data-sidebar={sidebar.docked && sidebar.open ? 'docked' : undefined}>
@@ -973,7 +1009,15 @@ export function App() {
       </div>
 
       <Deferred when={isAddUniOpen}>
-        <AddUniversityDialog open={isAddUniOpen} onClose={() => setIsAddUniOpen(false)} existingIds={profile.targetUniversityIds || []} defaultYear={profile.targetYear} onAdd={addUniversity} onAddWorld={addWorldUniversity} />
+        <AddUniversityDialog
+          open={isAddUniOpen}
+          onClose={() => setIsAddUniOpen(false)}
+          existingIds={profile.targetUniversityIds || []}
+          defaultYear={profile.targetYear}
+          defaultKind={profile.targetTrack === 'college' || profile.targetTrack === 'school' ? profile.targetTrack : 'all'}
+          onAdd={addUniversity}
+          onAddWorld={addWorldUniversity}
+        />
       </Deferred>
 
       <Deferred when={isEssayModalOpen}>

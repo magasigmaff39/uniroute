@@ -1,5 +1,6 @@
 // «Путь»: where the applicant is, the route in years, and every stage with why it matters, what to do and
 // what comes after it. Each stage opens the section that does the work.
+import { uniShort } from '../../utils/uniName';
 import React, { useMemo, useState } from 'react';
 import { ArrowRight, Check, Plus, GraduationCap, FolderOpen, ListChecks, PenLine, RotateCcw, NotebookPen, AlertTriangle, CalendarClock, CalendarPlus, Loader2 } from 'lucide-react';
 import type { FitTier } from '../../types';
@@ -8,8 +9,10 @@ import { UniversityCrest } from '../ui/UniversityCrest';
 import { TierBadge } from '../radar/parts';
 import { daysText, formatDate } from '../planner/ui';
 import { DecidesList, ExamCard, StageMark, Sub } from './parts';
-import { decisionLabel } from './labels';
-import { STEP_CATEGORY, UNT_SUBJECTS, applicationOf, decisionValue, type StageId } from '../../utils/route';
+import { decisionLabel, untList } from './labels';
+import { RoadMap } from './RoadMap';
+import { MyPlan } from './MyPlan';
+import { STEP_CATEGORY, applicationOf, decisionValue, type StageId } from '../../utils/route';
 import type { RouteActions } from './RouteSection';
 
 const STAGE_ACTION: Partial<Record<StageId, { icon: React.FC<{ className?: string }>; key: string }>> = {
@@ -95,10 +98,9 @@ export const PathTab: React.FC<RouteActions> = (props) => {
   const { t, lang } = useI18n();
   const plannedExams = useMemo(() => new Set(tasks.tasks.filter((x) => x.source === 'route_prep').map((x) => x.category)), [tasks.tasks]);
   const stageIndex = (id: StageId) => view.stages.findIndex((s) => s.id === id);
-  const currentStage = view.stages.find((s) => s.status === 'current');
   const category = STEP_CATEGORY[view.step];
   const tierOrder: FitTier[] = ['Safety', 'Target', 'Dream'];
-  const untSubjects = Array.from(new Set((profile.targetMajors || []).map((m) => UNT_SUBJECTS[m])));
+  const untSubjects = untList(profile, lang, t);
   const nextDate = view.list.items.filter((it) => it.daysLeft !== null && it.daysLeft >= 0).sort((a, b) => (a.daysLeft as number) - (b.daysLeft as number))[0];
   const applications = view.list.items.map((it) => ({ it, app: applicationOf(route, it.uni.id) }));
 
@@ -161,8 +163,8 @@ export const PathTab: React.FC<RouteActions> = (props) => {
                 <Sub>{t('route.unt.title')}</Sub>
                 <ul className="mt-2 space-y-1 text-sm text-slate-700 dark:text-zinc-200">
                   <li>{t('route.unt.mandatory')}</li>
-                  {untSubjects.map((key) => (
-                    <li key={key}>{t(key)}</li>
+                  {untSubjects.map((line) => (
+                    <li key={line}>{line}</li>
                   ))}
                 </ul>
                 <p className="text-xs text-slate-500 dark:text-zinc-400 mt-2">{t('route.unt.check')}</p>
@@ -199,7 +201,7 @@ export const PathTab: React.FC<RouteActions> = (props) => {
               <ul className="space-y-1">
                 {view.list.misfits.map((m) => (
                   <li key={m.uni.id} className="text-xs text-slate-600 dark:text-zinc-300">
-                    <strong className="font-semibold">{m.uni.shortName}</strong> — {[!m.where && t('route.misfit.where'), !m.budget && t('route.misfit.budget'), !m.level && t('route.misfit.level')].filter(Boolean).join(', ')}
+                    <strong className="font-semibold">{uniShort(m.uni)}</strong> — {[!m.where && t('route.misfit.where'), !m.budget && t('route.misfit.budget'), !m.level && t('route.misfit.level')].filter(Boolean).join(', ')}
                   </li>
                 ))}
               </ul>
@@ -212,12 +214,12 @@ export const PathTab: React.FC<RouteActions> = (props) => {
                     <li key={s.uni.id} className="flex items-center gap-3 rounded-xl border border-[var(--line)] p-3">
                       <UniversityCrest uni={s.uni} size={36} rounded="rounded-lg" />
                       <span className="flex-1 min-w-0">
-                        <span className="block text-sm font-semibold text-slate-900 dark:text-white truncate">{s.uni.shortName}</span>
+                        <span className="block text-sm font-semibold text-slate-900 dark:text-white truncate">{uniShort(s.uni)}</span>
                         <span className="block text-xs text-slate-500 dark:text-zinc-400 truncate">
                           {s.uni.flag} {s.uni.city} · {t(`route.list.why.${s.why}`)} · ≈{s.probability}%
                         </span>
                       </span>
-                      <button type="button" onClick={() => addUniversity(s.uni.id)} aria-label={t('route.list.add', { name: s.uni.shortName })} title={t('route.list.add', { name: s.uni.shortName })} className="ar-btn ar-btn-icon shrink-0">
+                      <button type="button" onClick={() => addUniversity(s.uni.id)} aria-label={t('route.list.add', { name: uniShort(s.uni) })} title={t('route.list.add', { name: uniShort(s.uni) })} className="ar-btn ar-btn-icon shrink-0">
                         <Plus className="w-4 h-4" />
                       </button>
                     </li>
@@ -230,12 +232,12 @@ export const PathTab: React.FC<RouteActions> = (props) => {
                 <Sub>{t('route.decision.primary')}</Sub>
                 {view.primary.primary ? (
                   <p className="text-sm text-slate-900 dark:text-white mt-1.5">
-                    <strong className="font-semibold">{view.primary.primary.uni.shortName}</strong>
-                    {view.primary.backups.length > 0 && <span className="text-slate-500 dark:text-zinc-400"> · {t('route.primary.backups', { list: view.primary.backups.map((b) => b.uni.shortName).join(', ') })}</span>}
+                    <strong className="font-semibold">{uniShort(view.primary.primary.uni)}</strong>
+                    {view.primary.backups.length > 0 && <span className="text-slate-500 dark:text-zinc-400"> · {t('route.primary.backups', { list: view.primary.backups.map((b) => uniShort(b.uni)).join(', ') })}</span>}
                   </p>
                 ) : (
                   <p className="text-sm text-slate-600 dark:text-zinc-300 mt-1.5">
-                    {view.primary.suggestedPrimary ? t('route.primary.suggest', { name: view.primary.suggestedPrimary.uni.shortName }) : t('route.primary.none')}
+                    {view.primary.suggestedPrimary ? t('route.primary.suggest', { name: uniShort(view.primary.suggestedPrimary.uni) }) : t('route.primary.none')}
                   </p>
                 )}
                 <div className="flex flex-wrap gap-2 mt-3">
@@ -285,7 +287,7 @@ export const PathTab: React.FC<RouteActions> = (props) => {
                 {applications.map(({ it, app }) => (
                   <li key={it.uni.id} className="flex items-center gap-3 py-2.5">
                     <UniversityCrest uni={it.uni} size={28} rounded="rounded-md" />
-                    <span className="flex-1 min-w-0 text-sm font-medium text-slate-900 dark:text-white truncate">{it.uni.shortName}</span>
+                    <span className="flex-1 min-w-0 text-sm font-medium text-slate-900 dark:text-white truncate">{uniShort(it.uni)}</span>
                     <span className="text-xs text-slate-500 dark:text-zinc-400 shrink-0 hidden sm:inline">{it.deadline ? daysText(t, it.daysLeft) : t('dl.days.none')}</span>
                     <span className={`ar-badge shrink-0 ${['accepted', 'enrolled'].includes(app.status) ? 'ar-badge-green' : app.status === 'rejected' ? 'ar-badge-rose' : ['submitted', 'verified', 'exam', 'waiting', 'waitlist'].includes(app.status) ? 'ar-badge-blue' : ''}`}>{t(`route.app.status.${app.status}`)}</span>
                   </li>
@@ -294,7 +296,7 @@ export const PathTab: React.FC<RouteActions> = (props) => {
             ) : (
               <p className="text-sm text-slate-500 dark:text-zinc-400">{t('route.apply.empty')}</p>
             )}
-            {nextDate && <p className="text-xs text-slate-500 dark:text-zinc-400">{t('route.apply.next', { name: nextDate.uni.shortName, date: formatDate(nextDate.deadline, lang), days: daysText(t, nextDate.daysLeft) })}</p>}
+            {nextDate && <p className="text-xs text-slate-500 dark:text-zinc-400">{t('route.apply.next', { name: uniShort(nextDate.uni), date: formatDate(nextDate.deadline, lang), days: daysText(t, nextDate.daysLeft) })}</p>}
           </div>
         );
       case 'results':
@@ -332,23 +334,14 @@ export const PathTab: React.FC<RouteActions> = (props) => {
 
   return (
     <div className="space-y-6">
-      {/* You are here → the next stage, in one sentence and one button */}
-      <section className="ar-callout p-5 pl-6 sm:p-7 sm:pl-8">
-        <p className="ar-kicker">{t('route.here.kicker')}</p>
-        <h2 className="text-[1.375rem] sm:text-[1.625rem] leading-[1.18] font-semibold text-slate-950 dark:text-white mt-2.5 [text-wrap:balance]">
-          {currentStage ? t(`route.stage.${currentStage.id}.next`) : t('route.here.done')}
-        </h2>
-        <p className="text-sm text-slate-600 dark:text-zinc-300 mt-2 leading-relaxed max-w-2xl">{currentStage ? t(`route.stage.${currentStage.id}.why.${category}`) : t('route.here.doneText')}</p>
-        {currentStage && (
-          <button
-            type="button"
-            onClick={() => document.getElementById(`stage-${currentStage.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            className="ar-btn ar-btn-primary ar-btn-lg mt-6 group"
-          >
-            {t('route.here.go')} <ArrowRight className="transition-transform group-hover:translate-x-0.5" />
-          </button>
-        )}
-      </section>
+      {/* You are here, on the road from the start to the main university; every stage opens its card below */}
+      <RoadMap
+        view={view}
+        category={category}
+        targetYear={profile.targetYear}
+        onOpenStage={(id) => document.getElementById(`stage-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+        onChooseGoal={() => openTab('decisions', 'primary')}
+      />
 
       {/* The route in years */}
       <section className="ar-card p-5 sm:p-6">
@@ -367,6 +360,9 @@ export const PathTab: React.FC<RouteActions> = (props) => {
           ))}
         </ol>
       </section>
+
+      {/* The applicant's own plan: proposed by the route, edited by hand */}
+      <MyPlan {...props} />
 
       <NowBlock {...props} />
 

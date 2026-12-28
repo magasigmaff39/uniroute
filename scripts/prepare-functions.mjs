@@ -45,6 +45,8 @@ const env = [
   'OTP_DEV_MODE=false',
   'GOOGLE_SIGN_IN=true',
   ...(process.env.GMAIL_USER ? [`GMAIL_USER=${process.env.GMAIL_USER}`] : []),
+  // Admins of the panel (e-mails, not secrets). The address must also be verified to get the role.
+  ...(process.env.ADMIN_EMAILS ? [`ADMIN_EMAILS=${process.env.ADMIN_EMAILS}`] : []),
   'MAX_UPLOAD_MB=15',
   '',
 ].join('\n');

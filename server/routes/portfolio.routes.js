@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { asyncHandler } from '../utils/errors.js';
 import { requireAuth } from '../middleware/auth.js';
-import { aiLimiter } from '../middleware/rateLimit.js';
+import { aiGuard } from '../middleware/aiGuard.js';
 import { listItems, createItem, updateItem, deleteItem, scorePortfolio, tierForScore, scoreItem } from '../services/portfolio.service.js';
 import { evaluatePortfolio, portfolioFeedback } from '../services/ai.service.js';
 import { getProfile } from '../services/auth.service.js';
@@ -66,7 +66,7 @@ portfolioRouter.delete(
 /** Body: { field?, universityIds?, profile?, uiState? } */
 portfolioRouter.post(
   '/evaluate',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
     const b = req.body || {};
     const result = await evaluatePortfolio({
@@ -84,7 +84,7 @@ portfolioRouter.post(
 /** Body: { universityIds?, profile?, uiState? } — concrete AI feedback against the published criteria. */
 portfolioRouter.post(
   '/feedback',
-  aiLimiter,
+  aiGuard,
   asyncHandler(async (req, res) => {
     const b = req.body || {};
     res.json(

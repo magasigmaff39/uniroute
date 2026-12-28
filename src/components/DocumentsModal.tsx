@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { X, FolderOpen, Upload, Loader2, Trash2, Download, CheckCircle2, Circle, AlertCircle, FileText, Eye, ScanSearch as SummaryIcon, UploadCloud } from 'lucide-react';
 import type { ApplicantProfile, DocumentChecklistItem, DocumentKind, UploadedDocument } from '../types';
-import { documentsApi, ApiError } from '../lib/api';
+import { documentsApi } from '../lib/api';
+import { errorText } from '../lib/errorText';
 import { useI18n } from '../i18n/I18nContext';
 import { ListSkeleton } from './ui/Lazy';
 import { useToast } from '../context/ToastContext';
@@ -27,7 +28,7 @@ const formatBytes = (n: number) => (n > 1024 * 1024 ? `${(n / 1024 / 1024).toFix
 
 export const DocumentsModal: React.FC<DocumentsModalProps> = ({ isOpen, onClose, isAuthenticated, onOpenAuth, profile, variant = 'modal', onProgressChange, onFilesChange }) => {
   const isPage = variant === 'page';
-  const { t, tx } = useI18n();
+  const { t, tx, lang } = useI18n();
   const { notify } = useToast();
   const [items, setItems] = useState<DocumentChecklistItem[]>([]);
   const [progress, setProgress] = useState<{ required: number; uploadedRequired: number; percent: number } | null>(null);
@@ -46,8 +47,8 @@ export const DocumentsModal: React.FC<DocumentsModalProps> = ({ isOpen, onClose,
   const regionsKey = (profile.targetRegions || []).join(',');
 
   const describeError = useCallback(
-    (err: unknown) => (err instanceof ApiError ? (err.code === 'NETWORK' ? t('common.backendOffline') : err.message) : t('common.error')),
-    [t],
+    (err: unknown) => errorText(err, t, lang),
+    [t, lang],
   );
 
   const load = useCallback(async () => {

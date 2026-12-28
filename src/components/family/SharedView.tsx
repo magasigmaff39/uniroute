@@ -1,3 +1,4 @@
+import { uniShort } from '../../utils/uniName';
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, Circle, Copy, Loader2, MessageSquareText, Send, ShieldCheck, ExternalLink } from 'lucide-react';
 import { shareApi, type SharedSnapshot } from '../../lib/api';
@@ -122,7 +123,7 @@ export const SharedView: React.FC<{ token: string }> = ({ token }) => {
                       <tr key={u.id} className="align-top">
                         <td className="px-4 py-2.5">
                           <a href={u.url} target="_blank" rel="noreferrer" className="font-semibold text-slate-900 dark:text-white hover:underline">
-                            {u.flag} {u.shortName}
+                            {u.flag} {uniShort(u)}
                           </a>
                           <p className="text-xs text-slate-500">{tx(u.country)}</p>
                           {u.grant && <p className="text-xs text-emerald-700 dark:text-emerald-300">{tx(u.grant)}</p>}

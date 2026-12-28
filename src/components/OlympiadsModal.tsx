@@ -1,12 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { X, Trophy, Loader2, Target, Search, ExternalLink, CalendarPlus, Briefcase, Globe, MapPin, Wifi, AlertTriangle, ChevronDown, ChevronUp, Star, ListChecks, CalendarClock } from 'lucide-react';
-import type { ApplicantProfile, Olympiad, OlympiadAdvice, PortfolioItemInput, UserTask } from '../types';
-import { olympiadsApi, tasksApi, ApiError, type NewTask } from '../lib/api';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { X, Trophy, Loader2, Search, ExternalLink, CalendarPlus, Briefcase, Globe, MapPin, Wifi, AlertTriangle, ChevronDown, ChevronUp, Star, ListChecks, CalendarClock, Sparkles } from 'lucide-react';
+import type { ApplicantProfile, Olympiad, OlympiadAdvice, OlympiadAsk, OlympiadStage, PortfolioItemInput, UserTask } from '../types';
+import { olympiadsApi, tasksApi, type NewTask } from '../lib/api';
+import { errorText } from '../lib/errorText';
 import { nextRegistrationDeadline, daysLeft } from '../../shared/logic/dates.js';
+import { COMPETITION_THEMES, searchCompetitions } from '../../shared/logic/competitions.js';
 import { useI18n } from '../i18n/I18nContext';
 import { ListSkeleton } from './ui/Lazy';
 import { useToast } from '../context/ToastContext';
-import { Markdown } from './ui/Markdown';
+import { Markdown, renderInline } from './ui/Markdown';
 import { useProgressCaptions } from '../hooks/useProgressCaptions';
 import { daysText, formatDate } from './planner/ui';
 
@@ -33,9 +35,18 @@ type Tab = 'forYou' | 'catalog' | 'favorites' | 'strategy';
 
 const GRADE_NUMBER: Record<string, number> = { grade_7: 7, grade_8: 8, grade_9: 9, grade_10: 10, grade_11: 11, grade_12: 12, college: 12, gap_year: 12 };
 
+/** Classes of the catalogue filter: a parent looks for a younger child as easily as a pupil for themselves. */
+const GRADE_BANDS = { '1-4': [1, 2, 3, 4], '5-6': [5, 6], '7-8': [7, 8], '9-11': [9, 10, 11, 12] } as const;
+type GradeBand = 'any' | 'mine' | keyof typeof GRADE_BANDS;
+
+const LEVELS: NonNullable<OlympiadAsk['level']>[] = ['none', 'school', 'city', 'republican', 'international'];
+const STAGE_BADGE: Record<OlympiadStage, string> = { start: 'ar-badge-green', next: 'ar-badge-blue', goal: 'ar-badge-amber' };
+
 const MONTHS_RU = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек'];
 const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MONTHS_KK = ['қаң', 'ақп', 'нау', 'сәу', 'мам', 'мау', 'шіл', 'там', 'қыр', 'қаз', 'қар', 'жел'];
+
+const subjectsOf = (themeIds: string[]) => [...new Set(COMPETITION_THEMES.filter((th) => themeIds.includes(th.id)).flatMap((th) => th.subjects))];
 
 export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
   isOpen,
@@ -53,7 +64,7 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
   onOpenDeadlines,
 }) => {
   const isPage = variant === 'page';
-  const { t, lang } = useI18n();
+  const { t, tx, lang } = useI18n();
   const { notify } = useToast();
   const [tab, setTab] = useState<Tab>('forYou');
   const [catalog, setCatalog] = useState<Olympiad[]>([]);
@@ -63,9 +74,14 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
   const [calendar, setCalendar] = useState<{ month: string; items: { id: string; shortName: string; phase: string; url: string }[] }[]>([]);
   const [advice, setAdvice] = useState<OlympiadAdvice | null>(null);
   const [loading, setLoading] = useState(false);
+  // What the personal list on screen was asked for; while it differs from the current choice a new list is on its way.
+  const [pickedFor, setPickedFor] = useState<{ profile: ApplicantProfile; theme: string } | null>(null);
   const [advising, setAdvising] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+
+  // «Для вас»: one theme or everything the profile suggests
+  const [theme, setTheme] = useState('');
 
   const [q, setQ] = useState('');
   const [subject, setSubject] = useState('');
@@ -74,61 +90,99 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
   const [onlineOnly, setOnlineOnly] = useState(false);
   const [level, setLevel] = useState('');
   const gradeNum = GRADE_NUMBER[profile.grade] ?? null;
-  const [myGrade, setMyGrade] = useState(gradeNum !== null);
+  const inCollege = profile.grade === 'college';
+  const [gradeBand, setGradeBand] = useState<GradeBand>(gradeNum !== null ? 'mine' : 'any');
   const [soonOnly, setSoonOnly] = useState(false);
   const [sortBy, setSortBy] = useState<'deadline' | 'difficulty' | 'name'>('deadline');
+
+  // «Совет ИИ»: what the pupil asks; empty fields are taken from the profile
+  const [askThemes, setAskThemes] = useState<string[]>([]);
+  const [askGrade, setAskGrade] = useState('');
+  const [askLevel, setAskLevel] = useState('');
+  const [askNote, setAskNote] = useState('');
+  const adviceRef = useRef<HTMLDivElement>(null);
 
   const monthNames = lang === 'en' ? MONTHS_EN : lang === 'kk' ? MONTHS_KK : MONTHS_RU;
 
   const adviceCaption = useProgressCaptions(advising, [t('progress.reading'), t('progress.olympiads'), t('progress.plan'), t('progress.finishing')]);
 
   const describeError = useCallback(
-    (err: unknown) => (err instanceof ApiError ? (err.code === 'NETWORK' ? t('common.backendOffline') : err.message) : err instanceof Error ? err.message : t('common.error')),
-    [t],
+    (err: unknown) => errorText(err, t, lang),
+    [t, lang],
   );
 
+  // The catalogue itself: once per opening.
   useEffect(() => {
     if (!isOpen) return;
     setLoading(true);
     setError(null);
-    Promise.all([olympiadsApi.list(), olympiadsApi.recommend(profile, 14)])
-      .then(([list, rec]) => {
+    olympiadsApi
+      .list()
+      .then((list) => {
         setCatalog(list.items);
         setSubjects(list.subjects);
         setCategories(list.categories);
-        setRecommended(rec.items);
-        setCalendar(rec.calendar);
       })
       .catch((err) => setError(describeError(err)))
       .finally(() => setLoading(false));
-  }, [isOpen, profile, describeError]);
+  }, [isOpen, describeError]);
+
+  // The personal list: again whenever the profile or the chosen theme changes.
+  useEffect(() => {
+    if (!isOpen) return;
+    let stale = false;
+    olympiadsApi
+      .recommend(profile, 14, theme ? { focus: subjectsOf([theme]) } : undefined)
+      .then((rec) => {
+        if (stale) return;
+        setRecommended(rec.items);
+        setCalendar(rec.calendar);
+      })
+      .catch((err) => !stale && setError(describeError(err)))
+      .finally(() => !stale && setPickedFor({ profile, theme }));
+    return () => {
+      stale = true;
+    };
+  }, [isOpen, profile, theme, describeError]);
+
+  // Themes that have at least one competition in the catalogue.
+  const themes = useMemo(() => COMPETITION_THEMES.filter((th) => catalog.some((o) => th.subjects.some((s) => o.subjects.includes(s)))), [catalog]);
 
   const filtered = useMemo(() => {
-    const query = q.trim().toLowerCase();
-    const withDates = catalog
-      .filter((o) => {
-        if (subject && !o.subjects.includes(subject)) return false;
-        if (category && o.category !== category) return false;
-        if (region && o.region !== region) return false;
-        if (level && o.level !== level) return false;
-        if (onlineOnly && !o.online) return false;
-        if (myGrade && gradeNum !== null && !o.grades.includes(gradeNum) && !(gradeNum >= 12 && o.grades.includes(11))) return false;
-        if (query && !`${o.name} ${o.shortName} ${o.nameEn} ${o.organizer} ${o.description}`.toLowerCase().includes(query)) return false;
-        return true;
-      })
+    const inBand = (o: Olympiad) => {
+      if (gradeBand === 'any') return true;
+      if (gradeBand === 'mine') {
+        if (o.audience === 'college') return inCollege;
+        return gradeNum === null || o.grades.includes(gradeNum) || (gradeNum >= 12 && o.grades.includes(11));
+      }
+      return o.audience !== 'college' && GRADE_BANDS[gradeBand].some((g) => o.grades.includes(g));
+    };
+    const base = catalog.filter((o) => {
+      if (subject && !o.subjects.includes(subject)) return false;
+      if (category && o.category !== category) return false;
+      if (region && o.region !== region) return false;
+      if (level && o.level !== level) return false;
+      if (onlineOnly && !o.online) return false;
+      return inBand(o);
+    });
+    const query = q.trim();
+    const withDates = (query ? searchCompetitions(base, query) : base)
       .map((o) => ({ o, deadline: nextRegistrationDeadline(o.timeline.registration) }))
       .filter(({ deadline }) => {
         if (!soonOnly) return true;
         const left = daysLeft(deadline);
         return left !== null && left >= 0 && left <= 45;
       });
-    withDates.sort((a, b) => {
-      if (sortBy === 'difficulty') return b.o.difficulty - a.o.difficulty || a.o.shortName.localeCompare(b.o.shortName);
-      if (sortBy === 'name') return a.o.shortName.localeCompare(b.o.shortName);
-      return a.deadline && b.deadline ? a.deadline.localeCompare(b.deadline) : a.deadline ? -1 : b.deadline ? 1 : 0;
-    });
+    // A search keeps its own order — the closest match first — unless another sorting is chosen.
+    if (!query || sortBy !== 'deadline') {
+      withDates.sort((a, b) => {
+        if (sortBy === 'difficulty') return b.o.difficulty - a.o.difficulty || a.o.shortName.localeCompare(b.o.shortName);
+        if (sortBy === 'name') return a.o.shortName.localeCompare(b.o.shortName);
+        return a.deadline && b.deadline ? a.deadline.localeCompare(b.deadline) : a.deadline ? -1 : b.deadline ? 1 : 0;
+      });
+    }
     return withDates.map(({ o }) => o);
-  }, [catalog, q, subject, category, region, level, onlineOnly, myGrade, gradeNum, soonOnly, sortBy]);
+  }, [catalog, q, subject, category, region, level, onlineOnly, gradeBand, gradeNum, inCollege, soonOnly, sortBy]);
 
   // Favourites, soonest registration first (the catalogue gives months, so the date is approximate).
   const favorites = useMemo(
@@ -152,12 +206,49 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
 
   const tabs: Tab[] = onToggleFavorite ? ['forYou', 'catalog', 'favorites', 'strategy'] : ['forYou', 'catalog', 'strategy'];
   const taskFor = (o: Olympiad) => tasks?.find((x) => x.olympiadId === o.id);
+  const picking = pickedFor?.profile !== profile || pickedFor?.theme !== theme;
+  // With a theme chosen the list holds only competitions on it; an empty list then says so.
+  const shown = theme ? recommended.filter((o) => o.onTopic) : recommended;
+  const filtersOn = Boolean(q || subject || category || region || level || onlineOnly || soonOnly || gradeBand !== (gradeNum !== null ? 'mine' : 'any'));
+
+  const resetFilters = () => {
+    setQ('');
+    setSubject('');
+    setCategory('');
+    setRegion('');
+    setLevel('');
+    setOnlineOnly(false);
+    setSoonOnly(false);
+    setGradeBand(gradeNum !== null ? 'mine' : 'any');
+  };
+
+  /** The catalogue card of one competition, whatever the filters were. */
+  const showInCatalog = (o: Olympiad) => {
+    resetFilters();
+    setGradeBand('any');
+    setQ(o.shortName);
+    setExpanded(o.id);
+    setTab('catalog');
+  };
+
+  const openHelper = () => {
+    if (theme) setAskThemes((prev) => (prev.includes(theme) ? prev : [...prev, theme]));
+    setTab('strategy');
+  };
 
   const runAdvice = async () => {
     setAdvising(true);
     setError(null);
     try {
-      setAdvice(await olympiadsApi.advice(profile, lang, 8));
+      const ask: OlympiadAsk = {
+        focus: subjectsOf(askThemes),
+        grade: askGrade === 'college' ? 'college' : askGrade ? Number(askGrade) : null,
+        level: (askLevel || null) as OlympiadAsk['level'],
+        note: askNote.trim(),
+      };
+      setAdvice(await olympiadsApi.advice(profile, lang, 8, ask));
+      // The form is tall on a phone: bring the answer into view.
+      window.setTimeout(() => adviceRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
     } catch (err) {
       setError(describeError(err));
     } finally {
@@ -221,6 +312,13 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
     );
   };
 
+  const gradesLabel = (o: Olympiad) => {
+    if (o.audience === 'college') return t('olympiads.forCollege');
+    const first = o.grades[0];
+    const last = o.grades[o.grades.length - 1];
+    return `${t('olympiads.grades')} ${first === last ? first : `${first}–${last}`}`;
+  };
+
   const Card = ({ o, showFit }: { o: Olympiad; showFit?: boolean }) => {
     const open = expanded === o.id;
     const favorite = favoriteIds.includes(o.id);
@@ -232,16 +330,17 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-              <span className="ar-badge ar-badge-blue">{categories[o.category] || o.category}</span>
+              <span className="ar-badge ar-badge-blue">{tx(categories[o.category]) || o.category}</span>
               <span className="ar-badge">{t(`olympiads.level.${o.level}`)}</span>
               <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-zinc-400">
                 {o.online ? <Wifi className="w-3.5 h-3.5" /> : o.region === 'kazakhstan' ? <MapPin className="w-3.5 h-3.5" /> : <Globe className="w-3.5 h-3.5" />}
                 {t(`olympiads.region.${o.region}`)}
               </span>
-              <span className="text-[11px] text-slate-500 dark:text-zinc-400">{t('olympiads.grades')} {o.grades[0]}–{o.grades[o.grades.length - 1]}</span>
+              <span className="text-[11px] text-slate-500 dark:text-zinc-400">{gradesLabel(o)}</span>
+              {o.onlyFor && <span className="ar-badge ar-badge-amber">{tx(o.onlyFor)}</span>}
             </div>
             <div className="text-sm font-semibold text-slate-900 dark:text-white leading-snug break-words">{o.shortName}</div>
-            <div className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">{o.organizer}</div>
+            <div className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">{tx(o.organizer)}</div>
           </div>
           <div className="flex items-start gap-2 shrink-0">
             {showFit && o.fit !== undefined && (
@@ -268,10 +367,16 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
           </div>
         </div>
 
-        <p className="text-sm text-slate-600 dark:text-zinc-400 mt-2.5 leading-relaxed">{o.description}</p>
+        <p className="text-sm text-slate-600 dark:text-zinc-400 mt-2.5 leading-relaxed">{tx(o.description)}</p>
         {o.benefits[0] && (
           <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1.5 leading-relaxed">
-            <span className="font-medium text-slate-900 dark:text-white">{t('olympiads.admissionBenefit')}:</span> {o.benefits[0]}
+            <span className="font-medium text-slate-900 dark:text-white">{t('olympiads.admissionBenefit')}:</span> {tx(o.benefits[0])}
+          </p>
+        )}
+        {/* How to get in from here: the first thing a family asks about a competition held abroad */}
+        {o.fromKazakhstan?.note && (
+          <p className="text-sm text-slate-600 dark:text-zinc-400 mt-1.5 leading-relaxed">
+            <span className="font-medium text-slate-900 dark:text-white">{t('olympiads.fromKazakhstan')}:</span> {tx(o.fromKazakhstan.note)}
           </p>
         )}
         {showFit && o.reasons?.length ? (
@@ -279,7 +384,7 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
             {o.reasons.slice(0, 3).map((r, i) => (
               <li key={i} className="text-xs text-emerald-800 dark:text-emerald-300 flex items-start gap-1.5 leading-relaxed">
                 <span className="mt-1.5 w-1 h-1 rounded-full bg-emerald-500 shrink-0" />
-                {r}
+                {tx(r)}
               </li>
             ))}
           </ul>
@@ -287,9 +392,9 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-3 text-xs">
           {[
-            [t('olympiads.registration'), o.timeline.registration],
-            [t('olympiads.finals'), o.timeline.finals],
-            [t('olympiads.cost'), o.cost],
+            [t('olympiads.registration'), tx(o.timeline.registration)],
+            [t('olympiads.finals'), tx(o.timeline.finals)],
+            [t('olympiads.cost'), tx(o.cost)],
           ].map(([label, value]) => (
             <div key={label} className="min-w-0 px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800/50">
               <div className="ar-micro text-slate-500 dark:text-zinc-400">{label}</div>
@@ -311,18 +416,19 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
 
         {open && (
           <div className="mt-3 space-y-2.5 text-xs text-slate-600 dark:text-zinc-400 leading-relaxed border-t border-[var(--line)] pt-3 animate-fadeIn">
-            <div><span className="font-semibold text-slate-800 dark:text-zinc-200">{t('olympiads.eligibility')}:</span> {o.eligibility}</div>
-            <div><span className="font-semibold text-slate-800 dark:text-zinc-200">{t('olympiads.stages')}:</span> {o.timeline.stages}</div>
+            <div><span className="font-semibold text-slate-800 dark:text-zinc-200">{t('olympiads.eligibility')}:</span> {tx(o.eligibility)}</div>
+            <div><span className="font-semibold text-slate-800 dark:text-zinc-200">{t('olympiads.stages')}:</span> {tx(o.timeline.stages)}</div>
             <div>
               <div className="font-semibold text-slate-800 dark:text-zinc-200 mb-0.5">{t('olympiads.benefits')}</div>
-              <ul className="list-disc pl-4 space-y-0.5">{o.benefits.map((b, i) => <li key={i}>{b}</li>)}</ul>
+              <ul className="list-disc pl-4 space-y-0.5">{o.benefits.map((b, i) => <li key={i}>{tx(b)}</li>)}</ul>
             </div>
             <div className="px-3 py-2.5 rounded-xl border border-blue-100 bg-blue-50/60 text-blue-900 dark:border-blue-500/20 dark:bg-blue-500/10 dark:text-blue-100">
-              <span className="font-semibold">{t('olympiads.tips')}:</span> {o.tips}
+              <span className="font-semibold">{t('olympiads.tips')}:</span> {tx(o.tips)}
             </div>
             <div className="text-slate-500 dark:text-zinc-400">
               {t('olympiads.difficulty')}: <span className="text-amber-500">{'★'.repeat(o.difficulty)}</span>
-              <span className="text-slate-300 dark:text-zinc-600">{'★'.repeat(5 - o.difficulty)}</span> · {t('olympiads.format')}: {t(`olympiads.fmt.${o.format}`)} · {o.languages.join('/')}
+              <span className="text-slate-300 dark:text-zinc-600">{'★'.repeat(5 - o.difficulty)}</span> · {t('olympiads.format')}: {t(`olympiads.fmt.${o.format}`)}
+              {o.languages.length > 0 && <> · {o.languages.join('/')}</>}
             </div>
           </div>
         )}
@@ -352,6 +458,7 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
   };
 
   const tabLabel = (k: Tab) => (k === 'favorites' ? `${t('olympiads.tab.favorites')}${favoriteIds.length ? ` · ${favoriteIds.length}` : ''}` : t(`olympiads.tab.${k}`));
+  const selectClass = 'ar-input min-h-10 py-2 flex-1 min-w-[9rem] sm:flex-none sm:w-auto';
 
   return (
     <div
@@ -434,7 +541,7 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
                           <div className="flex-1 min-w-0">
                             <p className="text-sm font-semibold text-slate-900 dark:text-white">{o.shortName}</p>
                             <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5 leading-relaxed">
-                              {t('olympiads.registration')}: {o.timeline.registration} · {t('olympiads.finals')}: {o.timeline.finals}
+                              {t('olympiads.registration')}: {tx(o.timeline.registration)} · {t('olympiads.finals')}: {tx(o.timeline.finals)}
                             </p>
                           </div>
                           <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -474,47 +581,98 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
 
           {tab === 'forYou' && !loading && (
             <>
-              <div className="p-4 rounded-2xl border border-[var(--line)] bg-slate-50 dark:bg-zinc-900/60">
-                <h4 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">{t('olympiads.calendarTitle')}</h4>
-                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-12 gap-1.5">
-                  {calendar.map((m) => {
-                    const mi = Number(m.month.slice(5)) - 1;
-                    return (
-                      <div
-                        key={m.month}
-                        className={`min-w-0 rounded-lg p-1.5 border text-center ${m.items.length ? 'bg-[var(--surface-raised)] border-[var(--line)]' : 'bg-transparent border-dashed border-[var(--line-strong)]'}`}
-                      >
-                        <div className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300 uppercase">{monthNames[mi]}</div>
-                        <div className="mt-1 space-y-0.5">
-                          {m.items.slice(0, 3).map((it) => (
-                            <a
-                              key={it.id}
-                              href={it.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              title={it.shortName}
-                              className={`block truncate text-[11px] leading-4 rounded px-1 py-0.5 transition-colors ${
-                                it.phase === 'registration'
-                                  ? 'bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400'
-                                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
-                              }`}
-                            >
-                              {it.shortName}
-                            </a>
-                          ))}
-                          {m.items.length > 3 && <div className="text-[11px] text-slate-500 dark:text-zinc-400">+{m.items.length - 3}</div>}
-                        </div>
-                      </div>
-                    );
-                  })}
+              {/* The shortest way to an answer: ask the helper */}
+              <div className="p-4 rounded-2xl ar-callout flex flex-col sm:flex-row sm:items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{t('olympiads.askTitle')}</p>
+                  <p className="text-sm text-slate-600 dark:text-zinc-400 mt-0.5 leading-relaxed">{t('olympiads.askHint')}</p>
                 </div>
-                <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-[11px] text-slate-500 dark:text-zinc-400">
-                  <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-blue-600 dark:bg-blue-500 inline-block" /> {t('olympiads.phaseRegistration')}</span>
-                  <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-slate-200 dark:bg-zinc-700 inline-block" /> {t('olympiads.phaseActive')}</span>
-                </div>
+                <button type="button" onClick={openHelper} className="ar-btn ar-btn-primary ar-btn-sm shrink-0 self-start sm:self-auto">
+                  <Sparkles className="w-4 h-4" /> {t('olympiads.askOpen')}
+                </button>
               </div>
-              <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">{t('olympiads.forYouHint')}</p>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">{recommended.map((o) => <Card key={o.id} o={o} showFit />)}</div>
+
+              <div role="group" aria-label={t('olympiads.themes')} className="flex flex-wrap gap-2">
+                <button type="button" onClick={() => setTheme('')} aria-pressed={!theme} className="ar-chip">{t('olympiads.theme.all')}</button>
+                {themes.map((th) => (
+                  <button key={th.id} type="button" onClick={() => setTheme(th.id)} aria-pressed={theme === th.id} className="ar-chip">
+                    {t(`olympiads.theme.${th.id}`)}
+                  </button>
+                ))}
+              </div>
+
+              {picking && !recommended.length ? (
+                <ListSkeleton rows={3} tile={false} />
+              ) : shown.length === 0 ? (
+                <div className="ar-empty gap-3">
+                  <span className="ar-empty-mark">
+                    <Trophy className="w-6 h-6" />
+                  </span>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{t('olympiads.themeEmpty')}</p>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetFilters();
+                        setGradeBand('any');
+                        setSubject(subjectsOf([theme])[0] || '');
+                        setTab('catalog');
+                      }}
+                      className="ar-btn ar-btn-secondary ar-btn-sm"
+                    >
+                      {t('olympiads.themeEmptyCatalog')}
+                    </button>
+                    <button type="button" onClick={() => setTheme('')} className="ar-btn ar-btn-quiet ar-btn-sm">{t('olympiads.theme.all')}</button>
+                  </div>
+                </div>
+              ) : (
+                <>
+                  <div className="p-4 rounded-2xl border border-[var(--line)] bg-slate-50 dark:bg-zinc-900/60">
+                    <h4 className="text-sm font-semibold text-slate-900 dark:text-white mb-3">{t('olympiads.calendarTitle')}</h4>
+                    <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-12 gap-1.5">
+                      {calendar.map((m) => {
+                        const mi = Number(m.month.slice(5)) - 1;
+                        return (
+                          <div
+                            key={m.month}
+                            className={`min-w-0 rounded-lg p-1.5 border text-center ${m.items.length ? 'bg-[var(--surface-raised)] border-[var(--line)]' : 'bg-transparent border-dashed border-[var(--line-strong)]'}`}
+                          >
+                            <div className="text-[11px] font-semibold text-slate-700 dark:text-zinc-300 uppercase">{monthNames[mi]}</div>
+                            <div className="mt-1 space-y-0.5">
+                              {m.items.slice(0, 3).map((it) => (
+                                <a
+                                  key={it.id}
+                                  href={it.url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  title={it.shortName}
+                                  className={`block truncate text-[11px] leading-4 rounded px-1 py-0.5 transition-colors ${
+                                    it.phase === 'registration'
+                                      ? 'bg-blue-600 text-white hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-400'
+                                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-700'
+                                  }`}
+                                >
+                                  {it.shortName}
+                                </a>
+                              ))}
+                              {m.items.length > 3 && <div className="text-[11px] text-slate-500 dark:text-zinc-400">+{m.items.length - 3}</div>}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-[11px] text-slate-500 dark:text-zinc-400">
+                      <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-blue-600 dark:bg-blue-500 inline-block" /> {t('olympiads.phaseRegistration')}</span>
+                      <span className="inline-flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-sm bg-slate-200 dark:bg-zinc-700 inline-block" /> {t('olympiads.phaseActive')}</span>
+                    </div>
+                  </div>
+                  {/* A college takes by the school certificate: said first, so the list below is read as an extra, not a must */}
+                  <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">{t(profile.targetTrack === 'college' ? 'olympiads.forYouCollege' : 'olympiads.forYouHint')}</p>
+                  <div className={`grid grid-cols-1 lg:grid-cols-2 gap-3 transition-opacity ${picking ? 'opacity-60' : ''}`} aria-busy={picking}>
+                    {shown.map((o) => <Card key={o.id} o={o} showFit />)}
+                  </div>
+                </>
+              )}
             </>
           )}
 
@@ -525,50 +683,40 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
                   <Search className="w-4 h-4 text-slate-400 dark:text-zinc-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('olympiads.search')} aria-label={t('olympiads.search')} className="ar-input min-h-10 py-2 pl-9" />
                 </div>
-                <select value={subject} onChange={(e) => setSubject(e.target.value)} aria-label={t('olympiads.allSubjects')} className="ar-input min-h-10 py-2 flex-1 min-w-[9rem] sm:flex-none sm:w-auto">
+                <select value={subject} onChange={(e) => setSubject(e.target.value)} aria-label={t('olympiads.allSubjects')} className={selectClass}>
                   <option value="">{t('olympiads.allSubjects')}</option>
-                  {subjects.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+                  {subjects.map((s) => <option key={s.id} value={s.id}>{tx(s.label)}</option>)}
                 </select>
-                <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label={t('olympiads.allCategories')} className="ar-input min-h-10 py-2 flex-1 min-w-[9rem] sm:flex-none sm:w-auto">
+                <select value={gradeBand} onChange={(e) => setGradeBand(e.target.value as GradeBand)} aria-label={t('olympiads.gradeFilter')} className={selectClass}>
+                  <option value="any">{t('olympiads.grade.any')}</option>
+                  {gradeNum !== null && <option value="mine">{inCollege ? t('olympiads.forCollege') : t('olympiads.myGrade', { n: gradeNum })}</option>}
+                  {(Object.keys(GRADE_BANDS) as (keyof typeof GRADE_BANDS)[]).map((band) => (
+                    <option key={band} value={band}>{t('olympiads.grade.band', { range: band.replace('-', '–') })}</option>
+                  ))}
+                </select>
+                <select value={category} onChange={(e) => setCategory(e.target.value)} aria-label={t('olympiads.allCategories')} className={selectClass}>
                   <option value="">{t('olympiads.allCategories')}</option>
-                  {Object.entries(categories).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                  {Object.entries(categories).map(([id, label]) => <option key={id} value={id}>{tx(label)}</option>)}
                 </select>
-                <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label={t('olympiads.allRegions')} className="ar-input min-h-10 py-2 flex-1 min-w-[9rem] sm:flex-none sm:w-auto">
+                <select value={region} onChange={(e) => setRegion(e.target.value)} aria-label={t('olympiads.allRegions')} className={selectClass}>
                   <option value="">{t('olympiads.allRegions')}</option>
                   {['kazakhstan', 'cis', 'international', 'online'].map((r) => <option key={r} value={r}>{t(`olympiads.region.${r}`)}</option>)}
                 </select>
-                <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label={t('olympiads.allLevels')} className="ar-input min-h-10 py-2 flex-1 min-w-[9rem] sm:flex-none sm:w-auto">
+                <select value={level} onChange={(e) => setLevel(e.target.value)} aria-label={t('olympiads.allLevels')} className={selectClass}>
                   <option value="">{t('olympiads.allLevels')}</option>
                   {['school', 'city', 'regional', 'republican', 'international'].map((l) => <option key={l} value={l}>{t(`olympiads.level.${l}`)}</option>)}
                 </select>
-                <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} aria-label={t('unis.sort')} className="ar-input min-h-10 py-2 flex-1 min-w-[9rem] sm:flex-none sm:w-auto">
+                <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} aria-label={t('unis.sort')} className={selectClass}>
                   {(['deadline', 'difficulty', 'name'] as const).map((s) => <option key={s} value={s}>{t(`olympiads.sort.${s}`)}</option>)}
                 </select>
                 <label className="inline-flex items-center gap-2 min-h-10 px-1 text-sm text-slate-700 dark:text-zinc-300 cursor-pointer">
                   <input type="checkbox" checked={onlineOnly} onChange={(e) => setOnlineOnly(e.target.checked)} className="w-4 h-4 rounded accent-blue-600 cursor-pointer" /> {t('olympiads.onlineOnly')}
                 </label>
-                {gradeNum !== null && (
-                  <label className="inline-flex items-center gap-2 min-h-10 px-1 text-sm text-slate-700 dark:text-zinc-300 cursor-pointer">
-                    <input type="checkbox" checked={myGrade} onChange={(e) => setMyGrade(e.target.checked)} className="w-4 h-4 rounded accent-blue-600 cursor-pointer" /> {t('olympiads.myGrade', { n: gradeNum })}
-                  </label>
-                )}
                 <label className="inline-flex items-center gap-2 min-h-10 px-1 text-sm text-slate-700 dark:text-zinc-300 cursor-pointer">
                   <input type="checkbox" checked={soonOnly} onChange={(e) => setSoonOnly(e.target.checked)} className="w-4 h-4 rounded accent-blue-600 cursor-pointer" /> {t('olympiads.soonOnly')}
                 </label>
-                {(q || subject || category || region || level || onlineOnly || soonOnly) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQ('');
-                      setSubject('');
-                      setCategory('');
-                      setRegion('');
-                      setLevel('');
-                      setOnlineOnly(false);
-                      setSoonOnly(false);
-                    }}
-                    className="ar-btn ar-btn-quiet ar-btn-sm"
-                  >
+                {filtersOn && (
+                  <button type="button" onClick={resetFilters} className="ar-btn ar-btn-quiet ar-btn-sm">
                     {t('olympiads.reset')}
                   </button>
                 )}
@@ -576,37 +724,119 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
               <div className="text-sm text-slate-500 dark:text-zinc-400">
                 {t('olympiads.found')}: <strong className="font-semibold tabular-nums text-slate-900 dark:text-white">{filtered.length}</strong>
               </div>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">{filtered.map((o) => <Card key={o.id} o={o} />)}</div>
+              {filtered.length === 0 ? (
+                <div className="ar-empty gap-3">
+                  <span className="ar-empty-mark">
+                    <Search className="w-6 h-6" />
+                  </span>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white">{t('olympiads.empty')}</p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetFilters();
+                      setGradeBand('any');
+                    }}
+                    className="ar-btn ar-btn-secondary ar-btn-sm"
+                  >
+                    {t('olympiads.reset')}
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">{filtered.map((o) => <Card key={o.id} o={o} />)}</div>
+              )}
             </>
           )}
 
           {tab === 'strategy' && !loading && (
             <>
-              <div className="p-4 sm:p-5 rounded-2xl ar-callout space-y-3">
-                <p className="text-sm text-slate-700 dark:text-zinc-300 leading-relaxed">{t('olympiads.strategyIntro')}</p>
+              <div className="p-4 sm:p-5 rounded-2xl ar-callout space-y-4">
+                <div>
+                  <h4 className="text-base font-semibold text-slate-900 dark:text-white">{t('olympiads.ask.title')}</h4>
+                  <p className="text-sm text-slate-700 dark:text-zinc-300 leading-relaxed mt-1">{t('olympiads.strategyIntro')}</p>
+                </div>
+                <fieldset className="min-w-0">
+                  <legend className="ar-label">{t('olympiads.ask.themes')}</legend>
+                  <div className="flex flex-wrap gap-2 mt-2">
+                    {themes.map((th) => {
+                      const on = askThemes.includes(th.id);
+                      return (
+                        <button key={th.id} type="button" aria-pressed={on} onClick={() => setAskThemes((prev) => (on ? prev.filter((x) => x !== th.id) : [...prev, th.id]))} className="ar-chip">
+                          {t(`olympiads.theme.${th.id}`)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-zinc-400 mt-2">{t('olympiads.ask.themesHint')}</p>
+                </fieldset>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label className="block min-w-0">
+                    <span className="ar-label">{t('olympiads.ask.grade')}</span>
+                    <select value={askGrade} onChange={(e) => setAskGrade(e.target.value)} className="ar-input min-h-10 py-2 mt-1.5 w-full">
+                      <option value="">{gradeNum === null ? t('olympiads.ask.asProfile') : inCollege ? `${t('olympiads.ask.asProfile')} (${t('olympiads.ask.college').toLowerCase()})` : t('olympiads.ask.gradeProfile', { n: gradeNum })}</option>
+                      {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+                        <option key={n} value={n}>{t('olympiads.ask.gradeN', { n })}</option>
+                      ))}
+                      <option value="college">{t('olympiads.ask.college')}</option>
+                    </select>
+                  </label>
+                  <label className="block min-w-0">
+                    <span className="ar-label">{t('olympiads.ask.level')}</span>
+                    <select value={askLevel} onChange={(e) => setAskLevel(e.target.value)} className="ar-input min-h-10 py-2 mt-1.5 w-full">
+                      <option value="">{t('olympiads.ask.asProfile')}</option>
+                      {LEVELS.map((l) => (
+                        <option key={l} value={l}>{t(`olympiads.ask.level.${l}`)}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+                <label className="block min-w-0">
+                  <span className="ar-label">{t('olympiads.ask.note')}</span>
+                  <textarea value={askNote} onChange={(e) => setAskNote(e.target.value)} rows={2} maxLength={500} placeholder={t('olympiads.ask.notePh')} className="ar-input mt-1.5 !h-auto py-2.5 w-full" />
+                </label>
                 <button type="button" onClick={runAdvice} disabled={advising} aria-busy={advising} className="ar-btn ar-btn-primary w-full whitespace-normal text-center">
-                  {advising ? <><Loader2 className="w-4 h-4 animate-spin" /> {adviceCaption || t('ai.analyze.running')}</> : <><Target className="w-4 h-4" /> {t('olympiads.buildStrategy')}</>}
+                  {advising ? <><Loader2 className="w-4 h-4 animate-spin" /> {adviceCaption || t('ai.analyze.running')}</> : <><Sparkles className="w-4 h-4" /> {t('olympiads.buildStrategy')}</>}
                 </button>
               </div>
               {advice && (
-                <div className="space-y-3 animate-fadeIn">
-                  <div className="ar-card p-4 sm:p-5 text-sm"><Markdown text={advice.summary} /></div>
+                <div ref={adviceRef} className="space-y-3 animate-fadeIn scroll-mt-4">
+                  {advice.model.includes('offline') && (
+                    <div className="ar-notice" role="status">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> <span className="min-w-0">{t('olympiads.offlineNote')}</span>
+                    </div>
+                  )}
+                  {(advice.headline || advice.summary) && (
+                    <div className="ar-card p-4 sm:p-5 text-sm space-y-2">
+                      {advice.headline && <p className="text-base font-semibold text-slate-900 dark:text-white leading-snug">{renderInline(advice.headline, 'h')}</p>}
+                      {advice.summary && <Markdown text={advice.summary} />}
+                    </div>
+                  )}
+                  {advice.firstSteps && advice.firstSteps.length > 0 && (
+                    <div className="ar-card p-4 sm:p-5 text-sm">
+                      <h4 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">{t('olympiads.firstSteps')}</h4>
+                      <ol className="list-decimal pl-5 space-y-1.5 text-slate-700 dark:text-zinc-300 leading-relaxed">{advice.firstSteps.map((s, i) => <li key={i}>{renderInline(s, `s${i}-`)}</li>)}</ol>
+                    </div>
+                  )}
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                    {advice.picks.map((p, i) => (
-                      <div key={p.id} className="ar-card p-4 space-y-2 min-w-0">
-                        <div className="flex items-start justify-between gap-2">
+                    {advice.picks.map((p, i) => {
+                      const o = catalog.find((x) => x.id === p.id);
+                      // The model writes in the reader's language and may mark a link or bold; a pick the platform
+                      // added carries catalogue text, which is translated like the rest of the catalogue.
+                      const say = (s: string, key: string) => renderInline(p.fromRules ? tx(s) : s, `${p.id}-${key}-`);
+                      return (
+                        <div key={p.id} className="ar-card p-4 space-y-2 min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {p.stage && <span className={`ar-badge ${STAGE_BADGE[p.stage]}`}>{t(`olympiads.stage.${p.stage}`)}</span>}
+                            {o && <span className="text-[11px] text-slate-500 dark:text-zinc-400">{gradesLabel(o)} · {t(`olympiads.fmt.${o.format}`)}</span>}
+                          </div>
                           <div className="min-w-0 text-sm font-semibold text-slate-900 dark:text-white break-words">
                             {i + 1}.{' '}
                             <a href={p.url} target="_blank" rel="noreferrer" className="hover:text-blue-700 hover:underline underline-offset-2 dark:hover:text-blue-300">{p.name}</a>
                           </div>
-                          <span className="ar-badge ar-badge-blue shrink-0 max-w-[50%] whitespace-normal">{p.targetResult}</span>
-                        </div>
-                        <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">{p.why}</p>
-                        <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed"><span className="font-semibold text-slate-800 dark:text-zinc-200">{t('olympiads.whenToRegister')}:</span> {p.whenToRegister}</p>
-                        <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed"><span className="font-semibold text-slate-800 dark:text-zinc-200">{t('olympiads.prepPlan')}:</span> {p.prepPlan}</p>
-                        {(() => {
-                          const o = catalog.find((x) => x.id === p.id);
-                          return o ? (
+                          {p.targetResult && <p className="text-xs font-medium text-blue-700 dark:text-blue-300">{say(p.targetResult, 't')}</p>}
+                          <p className="text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">{say(p.why, 'w')}</p>
+                          <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed"><span className="font-semibold text-slate-800 dark:text-zinc-200">{t('olympiads.whenToRegister')}:</span> {say(p.whenToRegister, 'r')}</p>
+                          <p className="text-xs text-slate-600 dark:text-zinc-400 leading-relaxed"><span className="font-semibold text-slate-800 dark:text-zinc-200">{t('olympiads.prepPlan')}:</span> {say(p.prepPlan, 'p')}</p>
+                          {o && (
                             <div className="flex flex-wrap gap-2 pt-1">
                               <button type="button" onClick={() => addRegistrationTask(o)} className="ar-btn ar-btn-secondary ar-btn-sm">
                                 <CalendarPlus className="w-4 h-4" /> {t('olympiads.addTask')}
@@ -614,11 +844,14 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
                               <button type="button" onClick={() => toPortfolio(o)} className="ar-btn ar-btn-secondary ar-btn-sm">
                                 <Briefcase className="w-4 h-4" /> {t('olympiads.addPortfolio')}
                               </button>
+                              <button type="button" onClick={() => showInCatalog(o)} className="ar-btn ar-btn-quiet ar-btn-sm">
+                                {t('common.details')}
+                              </button>
                             </div>
-                          ) : null;
-                        })()}
-                      </div>
-                    ))}
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                   {advice.yearPlan && (
                     <div className="ar-card p-4 sm:p-5 text-sm">
@@ -631,10 +864,10 @@ export const OlympiadsModal: React.FC<OlympiadsModalProps> = ({
                       <h4 className="flex items-center gap-1.5 text-sm font-semibold text-amber-800 dark:text-amber-200 mb-1.5">
                         <AlertTriangle className="w-4 h-4 shrink-0" /> {t('olympiads.warnings')}
                       </h4>
-                      <ul className="list-disc pl-5 text-sm text-amber-900 dark:text-amber-100 space-y-1 leading-relaxed">{advice.warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+                      <ul className="list-disc pl-5 text-sm text-amber-900 dark:text-amber-100 space-y-1 leading-relaxed">{advice.warnings.map((w, i) => <li key={i}>{renderInline(w, `w${i}-`)}</li>)}</ul>
                     </div>
                   )}
-                  <div className="text-[11px] text-slate-500 dark:text-zinc-500">{advice.model}</div>
+                  {!advice.model.includes('offline') && <div className="text-[11px] text-slate-500 dark:text-zinc-500">{advice.model}</div>}
                 </div>
               )}
             </>

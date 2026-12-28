@@ -20,7 +20,9 @@ import type {
 } from '../types';
 import { UNIVERSITY_BY_ID, UNIVERSITY_DATABASE } from '../data/universities';
 import { estimateChance, normalizeGpa, buildPrepPlan } from '../../shared/logic/chance.js';
-import { parseRuDeadline } from '../../shared/logic/dates.js';
+import { opensAdmission, parseRuDeadline } from '../../shared/logic/dates.js';
+import { directionFit } from '../../shared/logic/match.js';
+import { decodeDirection, encodeDirection } from './direction';
 
 /** A sentence of the route: a dictionary key and its values. */
 export interface Reason {
@@ -399,7 +401,7 @@ export function routeExams(p: ApplicantProfile, step: RouteStep, countries: stri
   if (wantsKz && category === 'university') {
     // Creative majors take the mandatory part of the national test plus creative exams, so the test stays required.
     const target = maxOf(kzList.filter((u) => u.minUnt).map((u) => u.minUnt as number)) ?? (kzList.length ? null : 65);
-    const plan = target !== null && !later ? buildPrepPlan('UNT', p.untScore ?? 60, Math.min(140, target + 15)) : null;
+    const plan = target !== null && !later ? buildPrepPlan('UNT', (p.hasUnt && p.untScore) || 60, Math.min(140, target + 15)) : null;
     add({
       id: 'unt',
       level: level('required'),
@@ -420,7 +422,7 @@ export function routeExams(p: ApplicantProfile, step: RouteStep, countries: stri
     // Thresholds come only from universities UniRoute knows; a world-list university has none to read.
     const englishList = abroadList.filter((u) => u.id !== 'umontreal' && !isWorldUni(u));
     const target = maxOf(englishList.map((u) => u.minIelts)) ?? 6.0;
-    const plan = !later ? buildPrepPlan('IELTS', p.ieltsScore ?? 5.0, target + 0.5) : null;
+    const plan = !later ? buildPrepPlan('IELTS', (p.hasIelts && p.ieltsScore) || 5.0, target + 0.5) : null;
     add({
       id: 'ielts',
       level: level('required'),
@@ -437,7 +439,7 @@ export function routeExams(p: ApplicantProfile, step: RouteStep, countries: stri
     if (satUnis.length) {
       const required = satUnis.some((u) => u.admissions?.testPolicy === 'required');
       const target = maxOf(satUnis.map((u) => u.minSat as number)) as number;
-      const plan = !later ? buildPrepPlan('SAT', p.satScore ?? 1100, Math.min(1600, target + 60)) : null;
+      const plan = !later ? buildPrepPlan('SAT', (p.hasSat && p.satScore) || 1100, Math.min(1600, target + 60)) : null;
       add({
         id: 'sat',
         level: level(required ? 'required' : 'optional'),
@@ -495,9 +497,9 @@ const DAY = 86_400_000;
 /** How many places a balanced list needs: a safe, a target and a reach university; one school or college is enough. */
 export const LIST_TARGET: Record<'school' | 'college' | 'university', number> = { school: 1, college: 1, university: 3 };
 
-/** The nearest date of a university that has not passed yet (early round first), as ISO. */
+/** The nearest deadline of an institution that has not passed yet (early round first), as ISO. The day admission opens is not one. */
 export function nextDeadline(u: University, today = new Date()): { iso: string | null; daysLeft: number | null; passed: boolean } {
-  const dates = [u.earlyDeadline, u.regularDeadline].map((s) => parseRuDeadline(s)).filter((d): d is Date => Boolean(d));
+  const dates = [opensAdmission(u.earlyDeadline) ? null : u.earlyDeadline, u.regularDeadline].map((s) => parseRuDeadline(s)).filter((d): d is Date => Boolean(d));
   if (!dates.length) return { iso: null, daysLeft: null, passed: false };
   const start = Date.UTC(today.getFullYear(), today.getMonth(), today.getDate());
   const upcoming = dates.filter((d) => d.getTime() >= start).sort((a, b) => a.getTime() - b.getTime());
@@ -523,7 +525,7 @@ export function analyzeList(p: ApplicantProfile, route: RouteState | undefined, 
         tier: chance.tier,
         where: fitsWhere(uni, p, countries),
         budget: fitsBudget(uni, p.budgetTier),
-        major: fitsMajor(uni, majors),
+        major: isWorldUni(uni) || !majors.length || directionFit(p, uni) > 0,
         level: (uni.category || 'university') === category,
         deadline: d.iso,
         daysLeft: d.daysLeft,
@@ -546,9 +548,10 @@ export function analyzeList(p: ApplicantProfile, route: RouteState | undefined, 
 
   // Candidates that fit every decision, to fill the missing tiers.
   const inList = new Set(p.targetUniversityIds || []);
-  const candidates = UNIVERSITY_DATABASE.filter((u) => !inList.has(u.id) && (u.category || 'university') === category && fitsWhere(u, p, countries) && fitsBudget(u, p.budgetTier) && fitsMajor(u, majors))
-    .map((uni) => ({ uni, ...estimateChance(p, uni) }))
-    .sort((a, b) => b.probability - a.probability);
+  // Institutions that name the chosen profession come before those that only share its broad major.
+  const candidates = UNIVERSITY_DATABASE.filter((u) => !inList.has(u.id) && (u.category || 'university') === category && fitsWhere(u, p, countries) && fitsBudget(u, p.budgetTier) && (!majors.length || directionFit(p, u) > 0))
+    .map((uni) => ({ uni, level: majors.length ? directionFit(p, uni) : 2, ...estimateChance(p, uni) }))
+    .sort((a, b) => b.level - a.level || b.probability - a.probability);
   const suggestions: ListAnalysis['suggestions'] = [];
   // Within a tier the highest chance comes first (for a dream — the most reachable one).
   const take = (tier: FitTier, why: 'safety' | 'target' | 'dream', n: number) => {
@@ -769,7 +772,7 @@ export function decisionValue(decision: RouteDecisionId, p: ApplicantProfile, ro
     case 'funding':
       return p.budgetTier;
     case 'major':
-      return (p.targetMajors || []).join(',');
+      return encodeDirection(p);
     case 'primary':
       return route?.primaryId || '';
   }
@@ -788,7 +791,7 @@ export function patchFor(decision: RouteDecisionId, value: string): DecisionPatc
     case 'funding':
       return { profile: { budgetTier: value as BudgetTier }, route: {} };
     case 'major':
-      return { profile: { targetMajors: value.split(',').filter(Boolean) as IntendedMajor[] }, route: {} };
+      return { profile: decodeDirection(value), route: {} };
     case 'primary':
       return { profile: {}, route: { primaryId: value || null } };
   }

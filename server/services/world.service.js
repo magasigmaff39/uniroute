@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { UNIVERSITY_DATABASE } from '../../shared/data/universities/index.js';
 import { COUNTRY_RU, worldId, worldWebsite } from '../../shared/logic/world.js';
+import { foldText, latinKey } from '../../shared/logic/search.js';
 import { upstream } from '../utils/errors.js';
 
 const SOURCE_URL = 'https://raw.githubusercontent.com/Hipo/university-domains-list/master/world_universities_and_domains.json';
@@ -105,6 +106,181 @@ const variants = (token) => [token, ...(ALIASES[token] || [])];
 /** Words that carry no meaning in a university name («University of Vienna» ↔ «Universität Wien»). */
 const STOP_WORDS = new Set(['of', 'the', 'and', 'for', 'at', 'in', 'de', 'du', 'des', 'la', 'le', 'di', 'del', 'der', 'die', 'das', 'und', 'y', 'e']);
 
+// ---------------------------------------------------------------------------
+// Queries in Russian. The list writes every name in English (or the local language), while an applicant types
+// «МГУ», «Оксфорд», «медицинский университет Бишкек». Three steps turn such a query into what the list knows:
+// 1) names and abbreviations everybody uses → the name as the list writes it;
+// 2) common words of names and cities → English;
+// 3) anything else is compared by sound («Назарбаев» ↔ «Nazarbayev», «Томск» ↔ «Tomsk»).
+
+/** How people call a university → the words of its name in the list. Checked against the list in the tests. */
+const RU_NAMES = [
+  // Russia — the most frequent destination abroad that the knowledge base does not cover
+  ['мгу', 'lomonosov moscow state university'],
+  ['ломоносова', 'lomonosov'],
+  ['вшэ', 'higher school economics'],
+  ['ниу вшэ', 'higher school economics'],
+  ['высшая школа экономики', 'higher school economics'],
+  ['вышка', 'higher school economics'],
+  ['мфти', 'moscow institute physics technology'],
+  ['физтех', 'moscow institute physics technology'],
+  ['спбгу', 'st petersburg state university'],
+  ['итмо', 'itmo'],
+  ['мгту', 'bauman'],
+  ['бауманка', 'bauman'],
+  ['баумана', 'bauman'],
+  ['мгимо', 'mgimo'],
+  ['мисис', 'moscow steel alloys'],
+  ['рэу', 'plekhanov'],
+  ['плеханова', 'plekhanov'],
+  ['плехановка', 'plekhanov'],
+  ['сеченова', 'sechenov'],
+  ['первый мед', 'sechenov'],
+  ['нгу', 'novosibirsk state university'],
+  ['кфу', 'kazan state university'],
+  ['урфу', 'ural federal university'],
+  ['тгу', 'tomsk state university'],
+  ['тпу', 'tomsk polytechnic university'],
+  ['тусур', 'tomsk control systems radioelectronics'],
+  ['омгту', 'omsk state technical university'],
+  ['омгу', 'omsk state university'],
+  // The world's best known names, as they are written in Russian
+  ['оксфорд', 'oxford'],
+  ['кембридж', 'cambridge'],
+  ['гарвард', 'harvard'],
+  ['стэнфорд', 'stanford'],
+  ['стенфорд', 'stanford'],
+  ['йель', 'yale'],
+  ['принстон', 'princeton'],
+  ['сорбонна', 'sorbonne'],
+  ['сорбона', 'sorbonne'],
+  ['гейдельберг', 'heidelberg'],
+  ['эдинбург', 'edinburgh'],
+  ['манчестер', 'manchester'],
+  ['имперский колледж', 'imperial college'],
+  ['лондонская школа экономики', 'london school economics'],
+  ['лшэ', 'london school economics'],
+  ['ауца', 'american university central asia'],
+  ['крсу', 'kyrgyz russian slavic university'],
+  ['манас', 'manas'],
+].map(([ru, en]) => [foldText(ru), en]);
+
+/** First letters of a Russian word → the English word of a name (the stem matches every case and gender). */
+const RU_STEMS = [
+  ['университет', 'universit'], ['универ', 'universit'], ['институт', 'institut'], ['академи', 'academ'], ['колледж', 'college'], ['школ', 'school'],
+  ['консерватори', 'conservator'], ['государствен', 'state'], ['национальн', 'national'], ['федеральн', 'federal'], ['международн', 'international'],
+  ['технич', 'techn'], ['технолог', 'techn'], ['политех', 'polytechn'], ['медицин', 'medic'], ['педагог', 'pedagog'], ['аграрн', 'agr'], ['сельскохоз', 'agr'],
+  ['экономи', 'econom'], ['финанс', 'financ'], ['юридич', 'law'], ['гуманитарн', 'humanit'], ['лингвист', 'linguist'], ['архитект', 'architect'], ['строител', 'civil'],
+  ['нефт', 'oil'], ['горн', 'mining'], ['авиацион', 'aviation'], ['транспорт', 'transport'], ['искусств', 'art'], ['культур', 'cultur'], ['спорт', 'sport'],
+  ['американск', 'american'], ['британск', 'british'], ['российск', 'russian'], ['русск', 'russian'], ['славянск', 'slav'], ['турецк', 'turk'], ['немецк', 'german'], ['европейск', 'europ'], ['азиатск', 'asia'], ['центральн', 'central'],
+  // Cities and countries that sound different in English
+  ['москв', 'moscow'], ['московск', 'moscow'], ['петербург', 'petersburg'], ['питер', 'petersburg'], ['спб', 'petersburg'], ['санкт', 'st'],
+  ['казанск', 'kazan'], ['новосибирск', 'novosibirsk'], ['томск', 'tomsk'], ['омск', 'omsk'], ['уральск', 'ural'], ['сибирск', 'siberia'], ['екатеринбург', 'ural'],
+  ['бишкек', 'bishkek'], ['кыргыз', 'kyrgyz'], ['киргиз', 'kyrgyz'], ['ташкент', 'tashkent'], ['узбек', 'uzbek'], ['самарканд', 'samarkand'],
+  ['стамбул', 'istanbul'], ['анкар', 'ankara'], ['лондон', 'london'], ['париж', 'paris'], ['берлин', 'berlin'], ['мюнхен', 'munich'], ['вен', 'vienna'], ['праг', 'prague'], ['пражск', 'prague'],
+  ['варшав', 'warsaw'], ['будапешт', 'budapest'], ['рим', 'rome'], ['милан', 'milan'], ['мадрид', 'madrid'], ['барселон', 'barcelona'], ['пекин', 'peking'], ['шанхай', 'shanghai'],
+  ['токи', 'tokyo'], ['сеул', 'seoul'], ['дубай', 'dubai'], ['минск', 'minsk'], ['белорус', 'belarus'], ['баку', 'baku'], ['тбилис', 'tbilisi'], ['ереван', 'yerevan'], ['душанбе', 'dushanbe'],
+].map(([ru, en]) => [foldText(ru), en]);
+/** The country of a city: when no name holds the city («медицинский университет Бишкек»), the country is searched. */
+const CITY_COUNTRY = {
+  moscow: 'RU', petersburg: 'RU', kazan: 'RU', novosibirsk: 'RU', tomsk: 'RU', omsk: 'RU', bishkek: 'KG', tashkent: 'UZ', samarkand: 'UZ', istanbul: 'TR', ankara: 'TR',
+  london: 'GB', paris: 'FR', berlin: 'DE', munich: 'DE', vienna: 'AT', prague: 'CZ', warsaw: 'PL', budapest: 'HU', rome: 'IT', milan: 'IT', madrid: 'ES', barcelona: 'ES',
+  peking: 'CN', shanghai: 'CN', tokyo: 'JP', seoul: 'KR', dubai: 'AE', minsk: 'BY', baku: 'AZ', tbilisi: 'GE', yerevan: 'AM', dushanbe: 'TJ',
+};
+
+const KIND_WORDS = new Set(['universit', 'institut', 'academ', 'college', 'school']);
+
+/** Short stems only as the whole word («вен» is «Вена», not the start of «венгерский»). */
+const WHOLE_STEMS = new Set(['вен', 'рим', 'горн', 'нефт', 'спб']);
+
+/** «в Турции», «Германия» in a query pick the country instead of looking for the word in the names. */
+const COUNTRY_WORDS = (() => {
+  const map = new Map();
+  for (const [code, name] of Object.entries(COUNTRY_RU)) {
+    const words = foldText(name).split(' ');
+    if (words.length === 1 && words[0].length >= 4) map.set(words[0], code);
+  }
+  for (const [word, code] of [['сша', 'US'], ['америка', 'US'], ['штаты', 'US'], ['англия', 'GB'], ['британия', 'GB'], ['корея', 'KR'], ['эмираты', 'AE'], ['оаэ', 'AE'], ['гонконг', 'HK'], ['чехия', 'CZ']]) map.set(foldText(word), code);
+  return map;
+})();
+function countryOfWord(word) {
+  if (COUNTRY_WORDS.has(word)) return COUNTRY_WORDS.get(word);
+  if (word.length < 5) return '';
+  // Another case of the same name: «Турции», «Германию», «Китае»
+  const stem = word.slice(0, Math.max(4, word.length - 2));
+  for (const [name, code] of COUNTRY_WORDS) if (name.length >= 5 && Math.abs(name.length - word.length) <= 2 && name.startsWith(stem)) return code;
+  return '';
+}
+
+const RU_NOISE = new Set(['в', 'во', 'на', 'из', 'и', 'имени', 'им', 'г', 'город', 'города']);
+
+/**
+ * A Russian query as the list can answer it: English words to look for (`words`), words to compare by sound
+ * (`sounds`), and the country when the query names one.
+ */
+export function translateQuery(q) {
+  let folded = ` ${foldText(q)} `;
+  const words = [];
+  for (const [ru, en] of RU_NAMES) {
+    if (folded.includes(` ${ru} `)) {
+      folded = folded.replace(` ${ru} `, ' ');
+      words.push(...en.split(' '));
+    }
+  }
+  const sounds = [];
+  let country = '';
+  for (const token of folded.split(' ').filter(Boolean)) {
+    if (RU_NOISE.has(token)) continue;
+    if (!/[а-я]/.test(token)) {
+      words.push(token);
+      continue;
+    }
+    const code = countryOfWord(token);
+    if (code && !country) {
+      country = code;
+      continue;
+    }
+    const stem = RU_STEMS.find(([ru]) => (WHOLE_STEMS.has(ru) ? token === ru || (token.length <= ru.length + 2 && token.startsWith(ru)) : token.startsWith(ru)));
+    if (stem) words.push(stem[1]);
+    else sounds.push(latinKey(token));
+  }
+  return { words: [...new Set(words)], sounds, country };
+}
+
+/** One edit apart (a letter replaced, missing or extra) — for names compared by sound. */
+function near(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  let j = 0;
+  let edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) {
+      i++;
+      j++;
+      continue;
+    }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++;
+    else if (b.length > a.length) j++;
+    else {
+      i++;
+      j++;
+    }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+
+/** 2 — the word of the name starts with the typed one (or the other way round, another case); 1 — sounds alike. */
+function soundLevel(sound, keys) {
+  let best = 0;
+  for (const key of keys) {
+    if (key.startsWith(sound) || (sound.length >= 5 && key.length >= 4 && sound.startsWith(key))) return 2;
+    if (sound.length >= 5 && near(sound, key.slice(0, sound.length))) best = 1;
+    else if (sound.length >= 5 && near(sound, key.slice(0, sound.length + 1))) best = Math.max(best, 1);
+  }
+  return best;
+}
+
 function normalize(raw) {
   const seen = new Set();
   const out = [];
@@ -123,6 +299,8 @@ function normalize(raw) {
       domains,
       web: worldWebsite(r),
       key: norm(r.name),
+      // The words of the name by sound, for queries typed in Cyrillic
+      sounds: norm(r.name).split(' ').filter((w) => w.length >= 3).map(latinKey),
       domainKey: domains.join(' ').toLowerCase(),
     });
   }
@@ -182,6 +360,7 @@ export async function loadWorldList() {
  */
 export async function searchWorld({ q = '', country = '', limit = 20 } = {}) {
   const items = await loadWorldList();
+  if (/[а-яёәғқңөұүһі]/i.test(String(q))) return searchWorldRu(items, { q, country, limit });
   const query = norm(q);
   const allTokens = query.split(' ').filter(Boolean);
   const meaningful = allTokens.filter((tk) => !STOP_WORDS.has(tk));
@@ -207,6 +386,10 @@ export async function searchWorld({ q = '', country = '', limit = 20 } = {}) {
   }
   scored.sort((a, b) => b[0] - a[0] || a[1].name.length - b[1].name.length || a[1].name.localeCompare(b[1].name));
 
+  return answer(items, scored, limit);
+}
+
+function answer(items, scored, limit) {
   return {
     total: scored.length,
     size: items.length,
@@ -221,4 +404,43 @@ export async function searchWorld({ q = '', country = '', limit = 20 } = {}) {
       inBase: inBaseOf(it.domains, it.countryCode),
     })),
   };
+}
+
+/** The same search for a query typed in Russian (see translateQuery). */
+function searchWorldRu(items, { q, country, limit, loose = false }) {
+  const { words, sounds, country: named } = translateQuery(q);
+  const code = String(country || named || '').trim().toUpperCase();
+  const pool = code ? items.filter((it) => it.countryCode === code) : items;
+  let tokens = words.filter((w) => !STOP_WORDS.has(w));
+  // Looking through a whole country, «университет» is not required: the medical school may be an academy there.
+  if (loose && tokens.some((tk) => !KIND_WORDS.has(tk))) tokens = tokens.filter((tk) => !KIND_WORDS.has(tk));
+  if (!tokens.length && !sounds.length) return code ? answer(items, pool.slice(0, 200).map((it) => [1, it]), limit) : { items: [], total: 0, size: items.length };
+
+  const scored = [];
+  for (const it of pool) {
+    const nameWords = it.key.split(' ');
+    if (!tokens.every((tk) => variants(tk).some((v) => nameWords.some((w) => w.startsWith(v))))) continue;
+    let score = 60 + tokens.length;
+    let ok = true;
+    for (const sound of sounds) {
+      const level = soundLevel(sound, it.sounds);
+      if (!level) {
+        ok = false;
+        break;
+      }
+      score += level === 2 ? 2 : -8;
+    }
+    if (ok) scored.push([score, it]);
+  }
+  scored.sort((a, b) => b[0] - a[0] || a[1].name.length - b[1].name.length || a[1].name.localeCompare(b[1].name));
+  // Few names hold their city: «медицинский университет Бишкек» is then looked for in the city's country.
+  const city = tokens.find((tk) => CITY_COUNTRY[tk]);
+  if (!scored.length && city && !code && tokens.length + sounds.length > 1) {
+    const rest = String(q)
+      .split(/\s+/)
+      .filter((word) => translateQuery(word).words[0] !== city)
+      .join(' ');
+    return searchWorldRu(items, { q: rest, country: CITY_COUNTRY[city], limit, loose: true });
+  }
+  return answer(items, scored, limit);
 }

@@ -1,8 +1,10 @@
+import { uniShort } from '../../utils/uniName';
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight, BarChart3, ShieldCheck, CalendarClock, FileText, Compass, MessageCircle, UserPlus, Lock, GraduationCap, School, BookOpen, Check, Timer, LayoutDashboard, ClipboardList } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import { useRevealObserver } from '../../hooks/useReveal';
 import { UNIVERSITY_BY_ID, UNIVERSITY_COUNTS, UNIVERSITY_DATABASE } from '../../data/universities';
+import { PROFESSIONS } from '../../../shared/data/professions.js';
 import { HeroSection } from './HeroSection';
 import { UniversityCrest } from '../ui/UniversityCrest';
 import { BrandLogo } from '../ui/Brand';
@@ -96,7 +98,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onRegister, onLogin, o
   const stats: { value: number; suffix?: string; label: string }[] = [
     { value: UNIVERSITY_COUNTS.total, label: t('landing.stat.unis') },
     { value: 4, label: t('landing.stat.regions') },
-    { value: 100, suffix: '%', label: t('landing.stat.grants') },
+    { value: PROFESSIONS.length, label: t('landing.stat.professions') },
     { value: 3, label: t('landing.stat.langs') },
   ];
 
@@ -130,7 +132,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onRegister, onLogin, o
             {[...indexItems, ...indexItems].map((u, i) => (
               <li key={`${u.id}-${i}`} aria-hidden={i >= indexItems.length} className="shrink-0 inline-flex items-center gap-2.5 h-12 pl-1.5 pr-4 rounded-full border border-[var(--line)] bg-[var(--surface-raised)] text-sm font-semibold text-[var(--ink)] whitespace-nowrap">
                 <UniversityCrest uni={u} size={36} rounded="rounded-full" />
-                {u.shortName}
+                {uniShort(u)}
               </li>
             ))}
           </ul>
@@ -178,7 +180,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onRegister, onLogin, o
                         .map((u) => (
                           <span key={u!.id} className="inline-flex items-center gap-2 h-9 pl-1 pr-3 rounded-full border border-[var(--line)] bg-[var(--surface-subtle)] text-[13px] font-medium text-[var(--ink)]">
                             <UniversityCrest uni={u!} size={26} rounded="rounded-full" />
-                            {u!.shortName}
+                            {uniShort(u)}
                           </span>
                         ))}
                     </div>
@@ -222,7 +224,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onRegister, onLogin, o
                       <span className="mt-0.5 w-4 h-4 rounded-full flex items-center justify-center bg-[color-mix(in_srgb,var(--tier-safety)_16%,transparent)] text-[var(--tier-safety)] shrink-0">
                         <Check className="w-3 h-3" strokeWidth={3} />
                       </span>
-                      {t(`landing.levels.detailed.p${k}`)}
+                      {t(`landing.levels.detailed.p${k}`, { n: UNIVERSITY_COUNTS.total })}
                     </li>
                   ))}
                 </ul>
@@ -252,7 +254,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onRegister, onLogin, o
                   <span className="text-xs font-semibold tabular-nums text-[var(--muted)]">{two(i + 1)}</span>
                 </div>
                 <h3 className="relative text-lg font-semibold text-[var(--ink-strong)] mt-5 [text-wrap:balance]">{t(`landing.${key}.title`)}</h3>
-                <p className="relative text-sm text-[var(--muted)] leading-relaxed mt-2">{t(`landing.${key}.text`)}</p>
+                <p className="relative text-sm text-[var(--muted)] leading-relaxed mt-2">{t(`landing.${key}.text`, { n: UNIVERSITY_COUNTS.total })}</p>
               </li>
             ))}
           </ul>

@@ -25,6 +25,9 @@ const CHANNELS = ['online', 'in_person', 'email', 'post', 'unknown'];
 const ANSWER_SOURCES = ['phone', 'visit', 'website', 'instagram', 'email', 'chat', 'other'];
 const ids = (v, max, cap) => (Array.isArray(v) ? [...new Set(v.map((x) => str(x, max)).filter(Boolean))].slice(0, cap) : []);
 
+const ROUTE_STAGES = ['decide', 'exams', 'list', 'documents', 'apply', 'results', 'after'];
+const STEP_SOURCES = ['own', 'auto', 'book'];
+
 function sanitizeRoute(input) {
   const r = input && typeof input === 'object' ? input : {};
   const applications = {};
@@ -67,6 +70,21 @@ function sanitizeRoute(input) {
     const attempts = (Array.isArray(list) ? list : []).slice(0, 30).flatMap((a) => (isoDate(a?.date) ? [{ date: isoDate(a.date), ...(a.score ? { score: str(a.score, 40) } : {}) }] : []));
     if (attempts.length) practice[str(k, 60)] = attempts;
   }
+  const customSteps = (Array.isArray(r.customSteps) ? r.customSteps : []).slice(0, 120).flatMap((x) => {
+    const title = str(x?.title, 200).trim();
+    if (!title) return [];
+    return [
+      {
+        id: str(x.id, 60) || `cs_${Math.random().toString(36).slice(2, 10)}`,
+        stage: ROUTE_STAGES.includes(x.stage) ? x.stage : 'decide',
+        title,
+        ...(isoDate(x.date) ? { date: isoDate(x.date) } : {}),
+        done: Boolean(x.done),
+        source: STEP_SOURCES.includes(x.source) ? x.source : 'own',
+        ...(x.ref ? { ref: str(x.ref, 80) } : {}),
+      },
+    ];
+  });
   return {
     step: ROUTE_STEPS.includes(r.step) ? r.step : undefined,
     countries: ids(r.countries, 60, 30),
@@ -77,6 +95,7 @@ function sanitizeRoute(input) {
     history,
     notes,
     practice,
+    customSteps,
   };
 }
 

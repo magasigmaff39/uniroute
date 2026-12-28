@@ -1,3 +1,4 @@
+import { uniShort } from '../../utils/uniName';
 import React, { useMemo, useState } from 'react';
 import { CalendarClock, CalendarPlus, Check, Download, ExternalLink, ListPlus, ListChecks, Plus, Trash2, Info, CalendarRange } from 'lucide-react';
 import type { ApplicantProfile, DeadlineItem, DeadlineKind, NavTarget, University } from '../../types';
@@ -39,7 +40,7 @@ export const DeadlinesSection: React.FC<DeadlinesSectionProps> = ({ profile, uni
   const [creating, setCreating] = useState<string | null>(null);
 
   const items = useMemo(() => buildDeadlines({ profile, universities, planner: planner.planner }), [profile, universities, planner.planner]);
-  const uniName = (id: string | null) => (id ? UNIVERSITY_BY_ID.get(id)?.shortName || id : '');
+  const uniName = (id: string | null) => (id ? uniShort(UNIVERSITY_BY_ID.get(id)) || id : '');
   const titleOf = (d: DeadlineItem) => d.title ?? t(d.titleKey || '', d.titleVars);
 
   const visible = useMemo(
@@ -65,7 +66,7 @@ export const DeadlinesSection: React.FC<DeadlinesSectionProps> = ({ profile, uni
     try {
       const uni = d.universityId ? UNIVERSITY_BY_ID.get(d.universityId) : null;
       await tasks.create({
-        title: `${titleOf(d)}${uni ? ` — ${uni.shortName}` : ''}`.slice(0, 200),
+        title: `${titleOf(d)}${uni ? ` — ${uniShort(uni)}` : ''}`.slice(0, 200),
         category: d.taskCategory,
         dueDate: d.date && (d.daysLeft ?? -1) >= 0 ? d.date : null,
         description: d.url,
@@ -154,7 +155,7 @@ export const DeadlinesSection: React.FC<DeadlinesSectionProps> = ({ profile, uni
             <select id="dl-uni" value={form.universityId} onChange={(e) => setForm({ ...form, universityId: e.target.value })} className="ar-input">
               <option value="">{t('dl.noUniversity')}</option>
               {universities.map((u) => (
-                <option key={u.id} value={u.id}>{u.shortName}</option>
+                <option key={u.id} value={u.id}>{uniShort(u)}</option>
               ))}
             </select>
           </div>
@@ -205,7 +206,7 @@ export const DeadlinesSection: React.FC<DeadlinesSectionProps> = ({ profile, uni
               <select value={uniFilter} onChange={(e) => setUniFilter(e.target.value)} className="ar-input w-auto max-w-full min-h-10 py-2" aria-label={t('dl.form.university')}>
                 <option value="all">{t('dl.allUniversities')}</option>
                 {universities.map((u) => (
-                  <option key={u.id} value={u.id}>{u.shortName}</option>
+                  <option key={u.id} value={u.id}>{uniShort(u)}</option>
                 ))}
                 <option value="none">{t('dl.noUniversity')}</option>
               </select>
@@ -254,7 +255,7 @@ export const DeadlinesSection: React.FC<DeadlinesSectionProps> = ({ profile, uni
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs text-slate-500 dark:text-zinc-400">
                           {uni && (
                             <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 dark:text-zinc-200">
-                              <UniversityCrest uni={uni} size={18} rounded="rounded" /> {uni.shortName}
+                              <UniversityCrest uni={uni} size={18} rounded="rounded" /> {uniShort(uni)}
                             </span>
                           )}
                           {d.date && <span>{formatDate(d.date, lang)}</span>}

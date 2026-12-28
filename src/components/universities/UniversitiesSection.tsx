@@ -1,3 +1,4 @@
+import { uniName } from '../../utils/uniName';
 import React from 'react';
 import { Plus, Trash2, ArrowRight, GitCompare, GraduationCap } from 'lucide-react';
 import type { ApplicantProfile, NavTarget, University } from '../../types';
@@ -46,7 +47,7 @@ export const UniversitiesSection: React.FC<UniversitiesSectionProps> = ({ profil
               <div key={u.id} className="ar-card pl-3.5 pr-2 sm:pl-4 py-3 flex items-center gap-3">
                 <UniversityCrest uni={u} size={40} rounded="rounded-lg" />
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{u.name}</p>
+                  <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{uniName(u)}</p>
                   <p className="text-xs text-slate-500 dark:text-zinc-400 truncate mt-0.5">
                     {u.flag} {tx(u.country)}
                     {plan?.program || plan?.year ? ` · ${[plan.program, plan.year].filter(Boolean).join(' · ')}` : ''}

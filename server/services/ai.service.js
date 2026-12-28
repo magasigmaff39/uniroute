@@ -6,7 +6,7 @@ import { UNIVERSITY_DATABASE, UNIVERSITY_BY_ID } from '../../shared/data/univers
 import { UNIVERSAL_LIKES, UNIVERSAL_DISLIKES, COMMON_INCONVENIENCES, DOCUMENT_CHECKLIST, ADMISSIONS_CALENDAR, checklistFor } from '../../shared/data/admissionsKnowledge.js';
 import { OLYMPIAD_DATABASE, OLYMPIAD_BY_ID } from '../../shared/data/olympiads.js';
 import { FIELD_RUBRICS, PORTFOLIO_CRITERIA, fieldForMajors } from '../../shared/data/portfolioRubrics.js';
-import { estimateWithProjections } from '../../shared/logic/chance.js';
+import { estimateWithProjections, needsLanguageCertificate } from '../../shared/logic/chance.js';
 import { pickTargetUniversities } from '../../shared/logic/match.js';
 import { complete, completeJson, isLlmConfigured, llmStatus } from './llm.js';
 import { geminiStatus, inlineFilePart, GEMINI_READABLE_MIME, isGeminiConfigured } from './gemini.client.js';
@@ -16,9 +16,11 @@ import { getSocialSignals } from './social.service.js';
 import { getStore, nowIso, cacheGet, cacheSet } from '../db/store.js';
 import { buildUserContext, renderContext, describeProfile, chanceTable } from './context.service.js';
 import { scorePortfolio, tierForScore, scoreItem, recommendationForScore, saveItemRatings } from './portfolio.service.js';
-import { recommendOlympiads } from './olympiad.service.js';
+import { recommendOlympiads, askOptions, offlineOlympiadAdvice, adviceFromModel, stageOf, labelSubject, mentionedCompetitions, wishesOf } from './olympiad.service.js';
+import { withDeadline } from '../utils/deadline.js';
+import { topicsOf, gradeFromText } from '../../shared/logic/competitions.js';
 import { matchPortfolio, rankRelevantItems, developmentAreas, universitySignals } from '../../shared/logic/portfolioMatch.js';
-import { parseRuDeadlineIso, daysLeft } from '../../shared/logic/dates.js';
+import { parseRuDeadlineIso, daysLeft, opensAdmission } from '../../shared/logic/dates.js';
 import { PROGRAM_DATABASE, PROGRAM_TYPES } from '../../shared/data/programs.js';
 import { GRADUATE_PROGRAMS, GRADUATE_SCHOLARSHIPS, POST_STUDY_WORK, WRITING_TEMPLATES } from '../../shared/data/graduate.js';
 import { LANGUAGE_EXAMS, DESTINATIONS, VISA_RULES } from '../../shared/data/languages.js';
@@ -60,12 +62,20 @@ async function persistAnalysis(userId, kind, input, output) {
 // Knowledge base rendering
 // ---------------------------------------------------------------------------
 
+/**
+ * The language threshold as a fact for the model and the offline answers: universities of Kazakhstan that admit
+ * by the ЕНТ, and local schools and colleges, do not ask for a certificate — saying «IELTS 4.5» about them sent
+ * applicants to an exam they do not need.
+ */
+const asksIelts = (u) => Boolean(u.minIelts) && needsLanguageCertificate(u);
+const ieltsFact = (u) => (asksIelts(u) ? `IELTS ${u.minIelts}` : 'IELTS не требуется');
+
 /** Short fact sheet (~120 tokens). */
 export function summarizeUniversityCompact(u) {
   const env = u.environment;
   const categoryLabel = u.category === 'school' ? 'Школа/лицей' : u.category === 'college' ? 'Колледж' : 'Университет';
   return [
-    `- [${categoryLabel}] ${u.name} [${u.id}] — ${u.city}, ${u.country}${u.gradeLevel ? ` (${u.gradeLevel})` : ''}. Приём ${u.acceptanceRate}; GPA ${u.minGpa}, IELTS ${u.minIelts}${u.minSat ? `, SAT ${u.minSat}` : ''}${u.minUnt ? `, ЕНТ ${u.minUnt}` : ''}; тесты: ${u.admissions?.testPolicy || '—'}.`,
+    `- [${categoryLabel}] ${u.name} [${u.id}] — ${u.city}, ${u.country}${u.gradeLevel ? ` (${u.gradeLevel})` : ''}. Приём ${u.acceptanceRate}; GPA ${u.minGpa}, ${ieltsFact(u)}${u.minSat ? `, SAT ${u.minSat}` : ''}${u.minUnt ? `, ЕНТ ${u.minUnt}` : ''}; тесты: ${u.admissions?.testPolicy || '—'}.`,
     `  Финансы: $${u.tuitionUSDPerYear}/год; ${u.scholarshipName}. Дедлайн: ${u.regularDeadline}. Сильное: ${u.flagshipPrograms.slice(0, 3).join(', ')}.`,
     `  Район ${u.campus?.neighborhoodSafety ?? '—'}/10. ${env ? `Климат: ${env.climate.split(':')[0]}; аллергены: ${env.allergyNotes.split('.')[0]}.` : ''} Ценят: ${u.admissions?.likes.slice(0, 2).join('; ') || '—'}. Портал: ${u.officialPortalUrl}`,
   ].join('\n');
@@ -77,7 +87,7 @@ export function summarizeUniversity(u, { full = false } = {}) {
   const lines = [
     `### [${categoryLabel}] ${u.name} (${u.shortName}) — ${u.city}, ${u.country} [id: ${u.id}]`,
     `Категория: ${categoryLabel}${u.gradeLevel ? ` (${u.gradeLevel})` : ''}. Рейтинг: ${u.worldRank || '—'}; ${u.nationalRank || ''}. Тип: ${u.type || '—'}, основан ${u.founded || '—'}.`,
-    `Приём: ${u.acceptanceRate}. Пороги: GPA ${u.minGpa}/4.0, IELTS ${u.minIelts}${u.minSat ? `, SAT ${u.minSat}` : ''}${u.minUnt ? `, ЕНТ ${u.minUnt}` : ''}. Политика тестов: ${u.admissions?.testPolicy || '—'}${u.admissions?.interview ? ', есть интервью' : ''}.`,
+    `Приём: ${u.acceptanceRate}. Пороги: GPA ${u.minGpa}/4.0, ${ieltsFact(u)}${u.minSat ? `, SAT ${u.minSat}` : ''}${u.minUnt ? `, ЕНТ ${u.minUnt}` : ''}. Политика тестов: ${u.admissions?.testPolicy || '—'}${u.admissions?.interview ? ', есть интервью' : ''}.`,
     `Стоимость: обучение $${u.tuitionUSDPerYear}/год, проживание $${u.livingCostUSDPerYear}/год. Финансирование: ${u.scholarshipName} — ${u.scholarshipDescription}`,
     `Дедлайны: ${u.earlyDeadline ? `ранний ${u.earlyDeadline}; ` : ''}основной ${u.regularDeadline}. Портал: ${u.officialPortalUrl}`,
     `Сильные программы: ${u.flagshipPrograms.join(', ')}.`,
@@ -107,8 +117,12 @@ export function summarizeUniversity(u, { full = false } = {}) {
   return lines.join('\n');
 }
 
-function summarizeOlympiadCompact(o) {
-  return `- ${o.shortName} [${o.id}] — ${o.level}, ${o.subjects.join('/')}, классы ${o.grades[0]}–${o.grades[o.grades.length - 1]}, финал: ${o.timeline.finals}; ${o.cost}; ${o.benefits[0]}. ${o.officialUrl}`;
+const FORMAT_RU = { individual: 'лично', team: 'команда', project: 'проект' };
+
+export function summarizeOlympiadCompact(o) {
+  const classes = o.audience === 'college' ? 'студенты колледжей' : `классы ${o.grades[0]}–${o.grades[o.grades.length - 1]}`;
+  const who = o.onlyFor ? `${classes}, ${o.onlyFor.toLowerCase()}` : classes;
+  return `- ${o.shortName} [${o.id}] — ${o.level}, ${o.subjects.join('/')}, ${who}, ${FORMAT_RU[o.format] || o.format}${o.online ? ', онлайн' : ''}; регистрация: ${o.timeline.registration}; финал: ${o.timeline.finals}; ${o.cost}; ${o.benefits[0]}.${o.fromKazakhstan?.note ? ` Из Казахстана: ${o.fromKazakhstan.note}.` : ''} ${o.officialUrl}`;
 }
 
 /** Pick the universities most relevant to the conversation: mentioned by name, targeted, compared, or best matches. */
@@ -189,7 +203,7 @@ export function pathwaysKnowledge(goal) {
 }
 
 /** Everything the model may cite. `focus` universities get the full sheet, the rest the compact one. */
-export function knowledgeBase({ focusIds = [], includeAllUniversities = true, includeOlympiads = true, universe = null, goal = null } = {}) {
+export function knowledgeBase({ focusIds = [], includeAllUniversities = true, includeOlympiads = true, olympiadPicks = null, universe = null, goal = null } = {}) {
   const focus = new Set(focusIds);
   const parts = [];
   const pool = Array.isArray(universe) && universe.length ? universe : UNIVERSITY_DATABASE;
@@ -198,7 +212,10 @@ export function knowledgeBase({ focusIds = [], includeAllUniversities = true, in
     const title = pool === UNIVERSITY_DATABASE ? `Вся база университетов (${pool.length})` : `Университеты целевых регионов (${pool.length} из ${UNIVERSITY_DATABASE.length})`;
     parts.push(`## ${title} — краткие карточки\n${pool.filter((u) => !focus.has(u.id)).map(summarizeUniversityCompact).join('\n')}`);
   }
-  if (includeOlympiads) parts.push(`## Каталог олимпиад и конкурсов (${OLYMPIAD_DATABASE.length})\n${OLYMPIAD_DATABASE.map(summarizeOlympiadCompact).join('\n')}`);
+  // A question that is not about competitions gets the applicant's own short list instead of the whole catalogue.
+  if (Array.isArray(olympiadPicks)) {
+    if (olympiadPicks.length) parts.push(`## Олимпиады и соревнования: подбор для этого абитуриента (${olympiadPicks.length} из ${OLYMPIAD_DATABASE.length} в каталоге)\n${olympiadPicks.map(summarizeOlympiadCompact).join('\n')}`);
+  } else if (includeOlympiads) parts.push(`## Каталог олимпиад и соревнований (${OLYMPIAD_DATABASE.length})\n${OLYMPIAD_DATABASE.map(summarizeOlympiadCompact).join('\n')}`);
   if (goal) {
     const extra = pathwaysKnowledge(goal);
     if (extra) parts.push(extra);
@@ -648,7 +665,7 @@ function universityFactSheet(u, match) {
     `Сроки: ${u.earlyDeadline ? `ранний раунд ${deadlineFact(u.earlyDeadline)}; ` : ''}основной ${deadlineFact(u.regularDeadline)}.`,
     `Стоимость в год: обучение ${usd(u.tuitionUSDPerYear)}, проживание ${usd(u.livingCostUSDPerYear)}, всего ≈ ${usd(total)}.`,
     `Финансирование: ${u.scholarshipName} — ${AID_RU[u.financialAidType] || u.financialAidType}; полное покрытие возможно: ${u.hasFullGrantOrScholarship ? 'да' : 'нет'}. ${u.scholarshipDescription}`,
-    `Экзамены: ${u.minIelts ? `IELTS ${u.minIelts}+` : 'IELTS не требуется'}${u.minSat ? `; SAT ${u.minSat}+` : ''}${u.minUnt ? `; ЕНТ ${u.minUnt}+` : ''}; политика тестов: ${u.admissions?.testPolicy || '—'}; интервью: ${u.admissions?.interview ? 'да' : 'нет'}. Приём: ${u.acceptanceRate}.`,
+    `Экзамены: ${asksIelts(u) ? `IELTS ${u.minIelts}+` : 'IELTS не требуется'}${u.minSat ? `; SAT ${u.minSat}+` : ''}${u.minUnt ? `; ЕНТ ${u.minUnt}+` : ''}; политика тестов: ${u.admissions?.testPolicy || '—'}; интервью: ${u.admissions?.interview ? 'да' : 'нет'}. Приём: ${u.acceptanceRate}.`,
     `Опубликованные требования: ${(u.admissionRequirements || []).join('; ') || '—'}.`,
     `Документы: ${(u.requiredDocuments || []).map((k) => DOC_TITLE_RU[k] || k).join(', ') || '—'}.`,
     `Портфолио — что вуз публично отмечает: ${signals.length ? signals.map((s) => SIGNAL_TITLES[s.id]).join(', ') : 'отдельных требований не публикует'}. Ценят: ${(u.admissions?.likes || []).join('; ') || '—'}.`,
@@ -661,7 +678,7 @@ function universityFactSheet(u, match) {
 /** Fact-only fallback: the same dimensions, written from the knowledge base without a model. */
 function offlineDifferences(unis, matches) {
   const byTotal = [...unis].sort((a, b) => a.tuitionUSDPerYear + a.livingCostUSDPerYear - (b.tuitionUSDPerYear + b.livingCostUSDPerYear));
-  const byDeadline = [...unis].map((u) => ({ u, iso: parseRuDeadlineIso(u.earlyDeadline) || parseRuDeadlineIso(u.regularDeadline) })).filter((x) => x.iso).sort((a, b) => (a.iso < b.iso ? -1 : 1));
+  const byDeadline = [...unis].map((u) => ({ u, iso: (opensAdmission(u.earlyDeadline) ? null : parseRuDeadlineIso(u.earlyDeadline)) || parseRuDeadlineIso(u.regularDeadline) })).filter((x) => x.iso).sort((a, b) => (a.iso < b.iso ? -1 : 1));
   const matchOf = (id) => matches.find((m) => m.universityId === id);
   const note = (fn) => unis.map((u) => ({ id: u.id, text: fn(u) }));
   const dims = [
@@ -674,7 +691,7 @@ function offlineDifferences(unis, matches) {
     },
     { key: 'cost', summary: `Полная стоимость в год — от ${usd(byTotal[0].tuitionUSDPerYear + byTotal[0].livingCostUSDPerYear)} (${byTotal[0].shortName}) до ${usd(byTotal[byTotal.length - 1].tuitionUSDPerYear + byTotal[byTotal.length - 1].livingCostUSDPerYear)} (${byTotal[byTotal.length - 1].shortName}) до учёта стипендий.`, notes: note((u) => `обучение ${usd(u.tuitionUSDPerYear)} + проживание ${usd(u.livingCostUSDPerYear)}`), consider: 'Сопоставьте стоимость со своим бюджетом с учётом возможного финансирования.' },
     { key: 'scholarships', summary: `Полное покрытие возможно в ${unis.filter((u) => u.hasFullGrantOrScholarship).length} из ${unis.length} вузов.`, notes: note((u) => `${u.scholarshipName} (${AID_RU[u.financialAidType] || u.financialAidType})`), consider: 'Уточните условия и сроки стипендии на официальном портале.' },
-    { key: 'exams', summary: 'Наборы экзаменов и минимальные баллы отличаются.', notes: note((u) => [u.minIelts ? `IELTS ${u.minIelts}+` : 'без IELTS', u.minSat && `SAT ${u.minSat}+`, u.minUnt && `ЕНТ ${u.minUnt}+`, u.admissions?.interview && 'интервью'].filter(Boolean).join(', ')), consider: 'Одни экзамены можно использовать сразу для нескольких вузов.' },
+    { key: 'exams', summary: 'Наборы экзаменов и минимальные баллы отличаются.', notes: note((u) => [asksIelts(u) ? `IELTS ${u.minIelts}+` : 'без IELTS', u.minSat && `SAT ${u.minSat}+`, u.minUnt && `ЕНТ ${u.minUnt}+`, u.admissions?.interview && 'интервью'].filter(Boolean).join(', ')), consider: 'Одни экзамены можно использовать сразу для нескольких вузов.' },
     { key: 'portfolio', summary: 'Вузы по-разному описывают, что ценят в портфолио.', notes: note((u) => universitySignals(u).map((s) => SIGNAL_TITLES[s.id]).join(', ') || 'отдельных требований не публикует'), consider: 'Сильнее всего работают достижения, которые отмечают сразу несколько выбранных вузов.' },
     { key: 'profileFit', summary: 'Расчёт по опубликованным критериям — не прогноз решения комиссии.', notes: note((u) => { const m = matchOf(u.id); return m ? `закрыто ${m.met}, частично ${m.partial}, не хватает ${m.missing}` : 'нет данных'; }), consider: 'Смотрите, каких требований не хватает, — это и есть план подготовки.' },
   ];
@@ -1019,47 +1036,98 @@ ${text.slice(0, 12_000)}
 // Olympiad advice (narrative on top of the deterministic recommender)
 // ---------------------------------------------------------------------------
 
-export async function olympiadAdvice({ userId, profile, language = 'ru', uiState, limit = 8 }) {
+const ASK_LEVEL_RU = { none: 'ещё не участвовал(а)', school: 'школьный этап', city: 'город или область', republican: 'республиканский уровень', international: 'международный уровень' };
+
+/** One competition of the shortlist with everything the model may cite. */
+function olympiadSheet(r, levelId) {
+  const o = r.olympiad;
+  return `${summarizeOlympiadCompact(o)}
+  соответствие ${r.fit}%: ${r.reasons.join('; ')}; ступень по расчёту платформы: ${stageOf(o, levelId)}; сложность ${o.difficulty}/5; сезон начнётся через ${r.nextActiveInMonths} мес.
+  Кто может участвовать: ${o.eligibility} Этапы: ${o.timeline.stages}. Совет: ${o.tips}`;
+}
+
+/**
+ * «Куда пойти»: which competitions to enter and what to start with. `ask` is what the pupil chose in the helper
+ * (themes, a class, their experience, a wish in their own words); without it the advice follows the profile.
+ * The shortlist comes from the recommender, so the model chooses among competitions this pupil can really enter;
+ * with the model switched off or silent the same shortlist is turned into the advice by rules.
+ */
+// «Куда пойти» is asked by a pupil on a phone. The model gets one fair try and the whole answer a bounded time:
+// a model that hangs is not waited for — the same shortlist is then answered by the rules, and the page says so.
+const ADVICE_FIRST_TRY_MS = 50_000;
+const ADVICE_BUDGET_MS = 80_000;
+
+export async function olympiadAdvice({ userId, profile, language = 'ru', uiState, limit = 8, ask = null }) {
   const ctx = await buildUserContext({ userId, profile, uiState });
   const p = ctx.profile || profile;
-  const picks = recommendOlympiads(p, { limit: Math.max(limit, 10) });
+  const options = askOptions(ask);
+  const picks = recommendOlympiads(p, { limit: Math.max(limit + 6, 14), ...options });
+  const levelId = ask?.level || p?.olympiadLevel || 'none';
   const base = { recommendations: picks.map((r) => ({ id: r.olympiad.id, fit: r.fit, reasons: r.reasons, nextActiveInMonths: r.nextActiveInMonths })) };
-  if (!isLlmConfigured()) return { ...base, summary: '', picks: [], yearPlan: '', warnings: [], model: 'offline-rules' };
+  const withNames = (list) => list.filter((x) => x && OLYMPIAD_BY_ID.has(x.id)).map((x) => ({ ...x, name: OLYMPIAD_BY_ID.get(x.id).shortName, url: OLYMPIAD_BY_ID.get(x.id).officialUrl }));
+  const offline = (model = 'offline-rules') => {
+    const built = offlineOlympiadAdvice(picks, { profile: p, ask, language, limit });
+    return { ...base, ...built, picks: withNames(built.picks), model };
+  };
+  if (!isLlmConfigured() || !picks.length) return offline();
 
+  const themes = (options.focus || []).map(labelSubject);
   const system = `${persona(language)}
-Ты — тренер олимпиадников и куратор внеучебных достижений. Составь персональную стратегию участия в олимпиадах и конкурсах на ближайшие 12 месяцев. Верни СТРОГО JSON (строки — на ${langName(language)} языке):
+Ты — наставник школьников по олимпиадам и соревнованиям. Тебя спрашивают: «Куда мне пойти?» Выбери из ОТБОРА ПЛАТФОРМЫ (только оттуда, по id) от 4 до ${limit} соревнований — не меньше 4, если в отборе их хватает, — и объясни выбор простыми словами — так, чтобы поняли школьник и его родители. Верни СТРОГО JSON (строки — на ${langName(language)} языке):
 {
-  "summary": string,          // 3–5 предложений: где абитуриент сейчас, куда реально дойти за год, что даст максимум для целевых вузов
-  "picks": [ { "id": string /* id из каталога */, "why": string, "whenToRegister": string, "prepPlan": string /* 2–3 предложения: ресурсы, часы в неделю, промежуточные цели */, "targetResult": string } ], // 4–${limit}, приоритетные первыми
-  "yearPlan": string,         // помесячный план одной связной строкой или короткими абзацами
-  "warnings": string[]        // перегруз, конфликты дат с экзаменами/дедлайнами, нереалистичные цели
-}`;
-  const user = `# ДАННЫЕ АБИТУРИЕНТА\n${renderContext(ctx, { detail: 'full', language })}
+  "headline": string,        // одно предложение — прямой ответ: с какого соревнования начать уже сейчас и почему
+  "summary": string,         // 3–5 предложений: почему эти соревнования подходят к интересам, классу и опыту; чего реально добиться за год; что это даст при поступлении
+  "picks": [ { "id": string /* id из отбора */, "stage": "start" | "next" | "goal", "why": string, "whenToRegister": string, "prepPlan": string /* 2–3 предложения: с чего начать подготовку, сколько часов в неделю, первая промежуточная цель */, "targetResult": string } ],
+  "firstSteps": string[],    // 3–4 шага на ближайший месяц, каждый начинается с глагола: найти кружок или наставника, собрать команду, открыть сайт, зарегистрироваться
+  "yearPlan": string,        // план по месяцам на 12 месяцев короткими строками Markdown («- **Январь** — …»)
+  "warnings": string[]       // перегруз, совпадение с экзаменами, расходы на взносы и поездки, нереалистичные цели
+}
+ПРАВИЛА:
+- stage: «start» — можно войти в этом учебном году без опыта; «next» — следующий уровень после первого опыта; «goal» — цель на 1–2 года (попадают через отбор). Хотя бы одно соревнование — «start»; первыми в списке — «start».
+- Если названа тема (например, робототехника), все picks — по этой теме, пока в отборе хватает подходящих. Не подменяй тему соседней.
+- Если в «Своими словами» названо соревнование и оно есть в отборе — поставь его первым в picks и начни с него headline. Если начинать лучше с другого, прямо скажи почему.
+- Учитывай класс и опыт из блока «Что спросили»: не предлагай соревнования не для этого класса и не ставь новичку целью на этот год международный финал.
+- Командное соревнование: скажи прямо, что нужны команда и взрослый наставник, и где их искать (школьный кружок, центр робототехники или программирования в городе). Платное — назови взнос из отбора. Зарубежное без этапа в Казахстане — предупреди о расходах на поездку.
+- Даты, взносы, условия и названия бери только из отбора. Чего в отборе нет — не придумывай, напиши «уточнить на официальном сайте».
+- headline, why, whenToRegister, prepPlan, targetResult, firstSteps и warnings — обычный текст: без ссылок, без Markdown и без адресов в скобках. Соревнование называй так, как оно названо в отборе. Markdown — только в summary и yearPlan.
+- Пиши коротко и по-человечески, без канцелярита и англицизмов; обращайся на «вы».`;
+  const user = `# ЧТО СПРОСИЛИ
+Темы: ${themes.join(', ') || 'не выбраны — подбирай по анкете'}.
+Класс: ${ask?.college ? 'студент колледжа' : ask?.grade ? `${ask.grade} класс` : 'как в анкете'}.
+Опыт участия: ${ASK_LEVEL_RU[levelId] || ASK_LEVEL_RU.none}.
+Своими словами: ${ask?.note ? `«${ask.note}»` : '—'}
 
-# ПРЕДВАРИТЕЛЬНЫЙ ОТБОР СИСТЕМЫ (по предметам, классу, целям, уровню)
-${picks.map((r) => `${summarizeOlympiadCompact(r.olympiad)}\n  соответствие ${r.fit}%: ${r.reasons.join('; ')}; следующий активный месяц через ${r.nextActiveInMonths} мес.\n  Отбор: ${r.olympiad.eligibility} Этапы: ${r.olympiad.timeline.stages}. Совет: ${r.olympiad.tips}`).join('\n')}
+# ДАННЫЕ АБИТУРИЕНТА
+${renderContext(ctx, { detail: 'full', language })}
+
+# ОТБОР ПЛАТФОРМЫ (по теме, классу, опыту, предметам и целям; выбирать можно только отсюда)
+${picks.map((r) => olympiadSheet(r, levelId)).join('\n')}
 
 # ЦЕЛЕВЫЕ УНИВЕРСИТЕТЫ — что ценят
 ${(p?.targetUniversityIds || []).map((id) => UNIVERSITY_BY_ID.get(id)).filter(Boolean).map((u) => `- ${u.name}: ${u.admissions?.likes.join('; ')}`).join('\n') || '—'}`;
-  const fallbackPrompt = { system, messages: [{ role: 'user', content: `${describeProfile(p)}\n\n${picks.slice(0, 6).map((r) => `${r.olympiad.id}: ${r.olympiad.shortName} (${r.fit}%)`).join('\n')}` }] };
+  const fallbackPrompt = {
+    system,
+    messages: [{ role: 'user', content: `Темы: ${themes.join(', ') || 'по анкете'}. Опыт: ${ASK_LEVEL_RU[levelId] || ASK_LEVEL_RU.none}. ${ask?.note ? `Пожелание: «${ask.note}».` : ''}\n${describeProfile(p)}\n\n# ОТБОР ПЛАТФОРМЫ\n${picks.slice(0, 8).map((r) => `${summarizeOlympiadCompact(r.olympiad)} (соответствие ${r.fit}%, ступень ${stageOf(r.olympiad, levelId)})`).join('\n')}` }],
+  };
 
   let data = null;
   let model = 'offline-rules';
   try {
-    const res = await completeJson({ system, messages: [{ role: 'user', content: user }], tier: 'smart', maxTokens: 4000, temperature: 0.4, fallback: fallbackPrompt });
+    const res = await withDeadline(
+      completeJson({ system, messages: [{ role: 'user', content: user }], tier: 'smart', maxTokens: 4500, temperature: 0.4, timeoutMs: ADVICE_FIRST_TRY_MS, fallback: fallbackPrompt }),
+      ADVICE_BUDGET_MS,
+      'olympiadAdvice',
+    );
     data = res.data;
     model = `${res.provider}:${res.model}`;
   } catch (err) {
     console.warn('[ai] olympiadAdvice failed:', err.message);
   }
-  if (!data) return { ...base, summary: '', picks: [], yearPlan: '', warnings: [], model };
-  const output = {
-    ...base,
-    ...data,
-    picks: (data.picks || []).filter((x) => OLYMPIAD_BY_ID.has(x.id)).slice(0, limit).map((x) => ({ ...x, name: OLYMPIAD_BY_ID.get(x.id).shortName, url: OLYMPIAD_BY_ID.get(x.id).officialUrl })),
-    model,
-  };
-  await persistAnalysis(userId, 'olympiads', { language }, output);
+  // Only competitions of the shortlist, and at least four of them — see adviceFromModel.
+  const built = adviceFromModel(data, picks, { profile: p, ask, language, limit });
+  if (!built) return offline(model === 'offline-rules' ? model : `${model} → offline-rules`);
+  const output = { ...base, ...built, model };
+  await persistAnalysis(userId, 'olympiads', { language, ask }, output);
   return output;
 }
 
@@ -1236,6 +1304,9 @@ export async function translateTexts(texts, targetLang) {
  * deadlines of their universities with days left, the platform's chance estimates, grants and scholarships
  * for their goal, the language study plan, the document checklist — so the chat stays useful offline.
  */
+/** Words by which a question is about competitions — the same list picks the chat's answer contract. */
+export const COMPETITION_WORDS = /олимпиад|конкурс|хакатон|соревнован|сорев|турнир|чемпионат|olympiad|competition|contest|tournament|championship|hackathon|\bvex\b|\bwro\b|\bfll\b|isef|izho|дарын|codeforces|жарыс|байқау|сайыс/i;
+
 export function localAdvisorFallback(userMessage, language = 'ru', profile = null) {
   const q = (userMessage || '').toLowerCase();
   const L = OFFLINE_TEXT[language] || OFFLINE_TEXT.ru;
@@ -1244,12 +1315,35 @@ export function localAdvisorFallback(userMessage, language = 'ru', profile = nul
   const targets = (p.targetUniversityIds || []).map((id) => UNIVERSITY_BY_ID.get(id)).filter(Boolean).slice(0, 6);
   const has = (re) => re.test(q);
   const out = [];
+  const named = mentionedCompetitions(userMessage);
 
-  if (has(/дедлайн|срок|когда|deadline|when|мерзім|қашан/)) {
+  if (named.length || has(COMPETITION_WORDS)) {
+    // A question about competitions is answered as one, whatever other words it has («когда регистрация на
+    // VEX», «бесплатные олимпиады по английскому языку»). First — the competitions it names.
+    // Of several divisions under one name («VEX») — the ones the class in the question may enter, when there are any.
+    const grade = gradeFromText(userMessage);
+    const forGrade = grade ? named.filter((o) => o.grades.includes(grade)) : [];
+    const described = (forGrade.length ? forGrade : named).slice(0, 3);
+    for (const o of described) {
+      out.push(`**[${o.shortName}](${o.officialUrl})** — ${o.description}`, `- ${L.olympiadWho}: ${o.onlyFor ? `${o.onlyFor}. ` : ''}${o.eligibility}`, `- ${L.olympiadWhen}: ${o.timeline.registration}`, `- ${L.olympiadStages}: ${o.timeline.stages}`, `- ${L.olympiadCost}: ${o.cost}`);
+      if (o.fromKazakhstan) out.push(`- ${L.olympiadFromKz}: ${o.fromKazakhstan.note}`);
+      out.push(`- ${L.olympiadTip}: ${o.tips}`, '');
+    }
+    // The theme, the class and the wishes of the question («сыну 10 лет», «для 5 класса», «бесплатно», «онлайн»)
+    // come before what the profile says.
+    const focus = topicsOf(userMessage);
+    const shown = new Set(described.map((o) => o.id));
+    const recs = recommendOlympiads(p, { limit: 8, focus, wishes: wishesOf(userMessage), ...(grade ? { grade } : {}) }).filter((r) => !shown.has(r.olympiad.id)).slice(0, 5);
+    const about = [grade ? L.olympiadGrade(grade) : '', focus.map(labelSubject).join(', ')].filter(Boolean).join(', ');
+    if (recs.length) out.push(`**${described.length ? L.olympiadsAlso : L.olympiads}${about ? ` — ${about}` : ''}**`, ...recs.map((r) => `- [${r.olympiad.shortName}](${r.olympiad.officialUrl}) — ${L.olympiadWhen.toLowerCase()}: ${r.olympiad.timeline.registration}; ${L.olympiadCost.toLowerCase()}: ${r.olympiad.cost}. ${r.reasons[0] || r.olympiad.benefits[0] || ''}`));
+    out.push('', L.olympiadsMore);
+  } else if (has(/дедлайн|срок|когда|deadline|when|мерзім|қашан/)) {
     if (targets.length) {
       out.push(`**${L.deadlines}**`, '', `| ${L.uni} | ${L.date} | ${L.left} |`, '|---|---|---|');
       for (const u of targets) {
-        const iso = parseRuDeadlineIso(u.earlyDeadline && daysLeft(parseRuDeadlineIso(u.earlyDeadline)) >= 0 ? u.earlyDeadline : u.regularDeadline);
+        // the day a college starts taking documents is not a deadline
+        const early = opensAdmission(u.earlyDeadline) ? null : u.earlyDeadline;
+        const iso = parseRuDeadlineIso(early && daysLeft(parseRuDeadlineIso(early)) >= 0 ? early : u.regularDeadline);
         const left = daysLeft(iso);
         out.push(`| [${u.shortName}](${u.officialPortalUrl}) | ${iso || u.regularDeadline} | ${left === null ? '—' : left < 0 ? L.passed : `${left} ${L.days}`} |`);
       }
@@ -1272,7 +1366,7 @@ export function localAdvisorFallback(userMessage, language = 'ru', profile = nul
     out.push('', L.gradTips);
   } else if (has(/язык|language|курс|school|виза|visa|ielts|toefl|topik|jlpt|hsk|testdaf|тіл/) && (goal === 'language' || has(/язык|language|тіл|курс/))) {
     const level = p.englishLevel || 'B1';
-    const target = Math.max(5.5, ...targets.map((u) => u.minIelts || 0));
+    const target = Math.max(5.5, ...targets.filter(asksIelts).map((u) => u.minIelts || 0));
     const plan = studyPlan({ language: 'en', fromLevel: level, exam: 'ielts', target, hoursPerWeek: 20 });
     out.push(`**${L.languagePlan}**`, `- ${L.from} ${level} ${L.to} IELTS ${target} (${plan.targetLevel}): ≈ ${plan.hours} ${L.hours} → ${plan.weeks} ${L.weeksAt20}, ${Math.ceil(plan.hours / 30)} ${L.weeksAt30}.`);
     const cheap = [...DESTINATIONS].filter((d) => d.languages.includes('en')).sort((a, b) => a.course20 + (a.residence || a.homestay) - (b.course20 + (b.residence || b.homestay))).slice(0, 3);
@@ -1281,8 +1375,6 @@ export function localAdvisorFallback(userMessage, language = 'ru', profile = nul
   } else if (has(/грант|стипенд|бесплат|grant|scholarship|free|тегін|стоимост|cost|дорого/)) {
     const pool = (targets.length ? targets : UNIVERSITY_DATABASE.filter((u) => (p.targetRegions || []).includes(u.region))).filter((u) => u.hasFullGrantOrScholarship).slice(0, 6);
     out.push(`**${L.grants}**`, ...(pool.length ? pool : UNIVERSITY_DATABASE.filter((u) => u.hasFullGrantOrScholarship).slice(0, 6)).map((u) => `- [${u.shortName}](${u.officialPortalUrl}) — ${u.scholarshipName}`));
-  } else if (has(/олимпиад|конкурс|хакатон|соревнован|olympiad|competition|hackathon|жарыс|байқау/)) {
-    out.push(`**${L.olympiads}**`, ...recommendOlympiads(p, { limit: 5 }).map((r) => `- [${r.olympiad.shortName}](${r.olympiad.officialUrl}) — ${r.fit}%; ${r.olympiad.timeline.registration}`));
   } else if (has(/документ|document|құжат|виза|visa|апостил/)) {
     const list = checklistFor(p.targetRegions || [], goal).filter((d) => d.required);
     out.push(`**${L.documents}**`, ...list.map((d) => `- ${d.title} — ${d.description}`));
@@ -1291,16 +1383,16 @@ export function localAdvisorFallback(userMessage, language = 'ru', profile = nul
   } else if (has(/ielts|toefl|sat|ент|ұбт|unt|тест|test|балл|score/)) {
     out.push(`**${L.tests}**`);
     for (const u of targets.slice(0, 4)) {
-      const bits = [`IELTS ${u.minIelts}${p.hasIelts && p.ieltsScore ? ` (${L.yours} ${p.ieltsScore})` : ''}`];
+      const bits = asksIelts(u) ? [`IELTS ${u.minIelts}${p.hasIelts && p.ieltsScore ? ` (${L.yours} ${p.ieltsScore})` : ''}`] : [];
       if (u.minSat) bits.push(`SAT ${u.minSat}${p.hasSat && p.satScore ? ` (${L.yours} ${p.satScore})` : ''}`);
       if (u.minUnt) bits.push(`ЕНТ ${u.minUnt}${p.hasUnt && p.untScore ? ` (${L.yours} ${p.untScore})` : ''}`);
-      out.push(`- ${u.shortName}: ${bits.join(', ')}`);
+      if (bits.length) out.push(`- ${u.shortName}: ${bits.join(', ')}`);
     }
     if (!targets.length) out.push(L.testsGeneral);
   }
 
   if (!out.length) out.push(L.byGoal[goal] || L.byGoal.bachelor);
-  out.push('', `_${L.offline}_`);
+  out.push('', `*${L.offline}*`);
   return out.join('\n');
 }
 
@@ -1328,7 +1420,16 @@ const OFFLINE_TEXT = {
     week: 'нед',
     visaHint: 'Визовые правила по странам и полный бюджет «под ключ» — в разделе «Изучение языков».',
     grants: 'Варианты со 100% финансированием',
-    olympiads: 'Конкурсы под ваш профиль',
+    olympiads: 'Соревнования, которые вам подходят',
+    olympiadsAlso: 'Что ещё подойдёт',
+    olympiadWho: 'Кто участвует',
+    olympiadWhen: 'Регистрация',
+    olympiadStages: 'Этапы',
+    olympiadCost: 'Стоимость',
+    olympiadFromKz: 'Из Казахстана',
+    olympiadTip: 'Совет',
+    olympiadGrade: (n) => `${n} класс`,
+    olympiadsMore: 'План по шагам — в разделе «Олимпиады и соревнования», вкладка «Совет ИИ»: выберите тему и класс.',
     documents: 'Обязательные документы для вашей цели',
     essay: 'Сильное эссе: крючок из личного опыта, 1–2 измеримых проекта, конкретное «почему этот вуз» и цель. Без цитат и «с детства мечтал».',
     sop: 'Statement of Purpose: цель и область → академическая база → опыт и проекты → почему эта программа (курсы, лаборатории, профессора) → карьерные цели. 700–1000 слов, без биографии с детства.',
@@ -1370,7 +1471,16 @@ const OFFLINE_TEXT = {
     week: 'week',
     visaHint: 'Visa rules by country and the all-inclusive budget are in «Languages».',
     grants: 'Fully funded options',
-    olympiads: 'Competitions for your profile',
+    olympiads: 'Competitions that suit you',
+    olympiadsAlso: 'What else fits',
+    olympiadWho: 'Who takes part',
+    olympiadWhen: 'Registration',
+    olympiadStages: 'Stages',
+    olympiadCost: 'Cost',
+    olympiadFromKz: 'From Kazakhstan',
+    olympiadTip: 'Tip',
+    olympiadGrade: (n) => `grade ${n}`,
+    olympiadsMore: 'A step-by-step plan is in “Olympiads & competitions”, the “AI advice” tab: choose a theme and a grade.',
     documents: 'Required documents for your goal',
     essay: 'A strong essay: a hook from your own experience, 1–2 measurable projects, a specific “why this university” and a goal. No quotes, no “since childhood”.',
     sop: 'Statement of Purpose: goal and field → academic background → experience and projects → why this programme (courses, labs, professors) → career goals. 700–1000 words.',
@@ -1412,7 +1522,16 @@ const OFFLINE_TEXT = {
     week: 'апта',
     visaHint: 'Елдер бойынша виза ережелері мен толық бюджет — «Тіл үйрену» бөлімінде.',
     grants: '100% қаржыландырылатын нұсқалар',
-    olympiads: 'Профиліңізге сай байқаулар',
+    olympiads: 'Сізге сай келетін жарыстар',
+    olympiadsAlso: 'Тағы не сай келеді',
+    olympiadWho: 'Кім қатысады',
+    olympiadWhen: 'Тіркелу',
+    olympiadStages: 'Кезеңдері',
+    olympiadCost: 'Құны',
+    olympiadFromKz: 'Қазақстаннан',
+    olympiadTip: 'Кеңес',
+    olympiadGrade: (n) => `${n}-сынып`,
+    olympiadsMore: 'Қадамдық жоспар — «Олимпиадалар мен жарыстар» бөліміндегі «AI кеңесі» қойындысында: тақырып пен сыныпты таңдаңыз.',
     documents: 'Мақсатыңызға қажет міндетті құжаттар',
     essay: 'Күшті эссе: жеке тәжірибеден «ілмек», 1–2 өлшенетін жоба, нақты «неге осы университет» және мақсат.',
     sop: 'Statement of Purpose: мақсат пен сала → академиялық база → тәжірибе мен жобалар → неге осы бағдарлама → мансаптық мақсаттар. 700–1000 сөз.',

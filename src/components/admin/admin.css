@@ -1,0 +1,73 @@
+/* Admin panel: chart colours and chart chrome.
+   The two series colours come from the site's ramps and were checked with the dataviz validator against the card
+   surface (--surface-raised): lightness band, chroma floor and ≥3:1 contrast pass in both themes.
+     light #ffffff: series blue-600 #3f5bb5, critical rose-600 #b73a52
+     dark  #0f121b: series blue-500 #5874c8, critical rose-500 #cf4e66 (rose-400 sits above the dark band) */
+.ar-viz {
+  --viz-series: #3f5bb5;
+  --viz-critical: #b73a52;
+  --viz-grid: var(--line);
+  --viz-axis: var(--line-strong);
+}
+.dark .ar-viz,
+.ar-viz.dark {
+  --viz-series: #5874c8;
+  --viz-critical: #cf4e66;
+}
+
+/* Trend chart: the frame keeps its size while data reloads (the parent dims it), focus shows like hover. */
+.ar-trend {
+  position: relative;
+  touch-action: pan-y;
+  border-radius: 10px;
+}
+.ar-trend:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.ar-trend-tip {
+  position: absolute;
+  top: 4px;
+  pointer-events: none;
+  z-index: 2;
+  min-width: 7.5rem;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--surface-raised);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 6px 18px -8px rgb(11 14 22 / 0.28);
+  font-size: 12px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.ar-trend-key {
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  border-radius: 1px;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+/* Ranked bars: thin, square at the baseline, 4px rounded data end. */
+.ar-rank-bar {
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: var(--viz-series);
+  transition: width 500ms var(--ease-out, ease-out);
+}
+.ar-rank-row:hover .ar-rank-bar {
+  filter: brightness(1.12);
+}
+
+/* Refetch: hold the previous render, dimmed — no skeleton flash, no layout jump. */
+.ar-viz-busy {
+  opacity: 0.55;
+  transition: opacity 200ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ar-rank-bar {
+    transition: none;
+  }
+}

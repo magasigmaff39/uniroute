@@ -2,11 +2,15 @@
 // all use these, so a fact looks and behaves the same wherever it is asked.
 import React, { useState } from 'react';
 import { Plus, X, Trash2 } from 'lucide-react';
-import type { ApplicantProfile, EducationGrade, EnglishLevel, IntendedMajor, OtherExam, ProfileFact, TargetRegion } from '../../types';
+import type { ApplicantProfile, EducationGrade, EnglishLevel, OtherExam, ProfileFact, TargetRegion } from '../../types';
 import { REQUIRED_FACTS } from '../../utils/profileInsights';
 import { useI18n } from '../../i18n/I18nContext';
 import { EXTRA_CHIPS, GRADE_LABELS, SCHOOL_LABELS } from '../cabinet/facts';
 import { admissionYears } from '../../utils/years';
+import { budgetLabel } from '../../utils/money';
+import { subjectsFor, suggestionsFor } from '../../../shared/data/professions.js';
+import { DirectionPicker, directionOf } from './DirectionPicker';
+import { SchoolNameInput } from './SchoolNameInput';
 
 export type Patch = Partial<ApplicantProfile>;
 export interface EditorProps {
@@ -15,7 +19,6 @@ export interface EditorProps {
   set: (patch: Patch) => void;
 }
 
-const MAJORS: IntendedMajor[] = ['cs_ai', 'software_eng', 'data_science', 'robotics', 'business_finance', 'economics', 'medicine_bio', 'international_law', 'media_design', 'engineering', 'natural_sciences', 'humanities', 'education', 'linguistics'];
 const REGIONS: TargetRegion[] = ['kazakhstan', 'europe', 'asia', 'usa_canada'];
 const GRADES: EducationGrade[] = ['grade_7', 'grade_8', 'grade_9', 'grade_10', 'grade_11', 'grade_12', 'college', 'gap_year'];
 const CEFR: EnglishLevel[] = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
@@ -120,7 +123,7 @@ export const TagsInput: React.FC<{ value: string[] | undefined; onChange: (v: st
       </div>
       {free.length > 0 && (
         <div className="flex flex-wrap gap-1.5">
-          {free.slice(0, 8).map((s) => (
+          {free.slice(0, 10).map((s) => (
             <button key={s} type="button" onClick={() => add(s)} className="h-8 px-2.5 rounded-lg text-xs font-medium text-slate-600 dark:text-zinc-300 border border-dashed border-slate-300 dark:border-zinc-700 hover:border-blue-400 hover:text-blue-700 hover:bg-blue-50/60 dark:hover:border-blue-400/60 dark:hover:text-blue-200 dark:hover:bg-blue-500/10 transition-colors">
               + {s}
             </button>
@@ -219,15 +222,25 @@ const OtherExamsEditor: React.FC<{ value: OtherExam[] | undefined; onChange: (v:
 // One editor per fact
 
 const COUNTRIES = ['Казахстан', 'Узбекистан', 'Кыргызстан', 'Россия', 'Таджикистан', 'Туркменистан', 'Азербайджан', 'Монголия'];
-const SUBJECTS = ['Математика', 'Физика', 'Информатика', 'Химия', 'Биология', 'Английский язык', 'История', 'География', 'Экономика'];
-const INTERESTS = ['Робототехника', 'Искусственный интеллект', 'Программирование', 'Математика', 'Наука', 'Бизнес', 'Дизайн', 'Медицина', 'Экология', 'Дебаты'];
-const SKILLS = ['Python', 'C++', 'JavaScript', 'Arduino', '3D-моделирование', 'Анализ данных', 'Публичные выступления', 'Английский', 'Работа в команде'];
-const LANGUAGES = ['Казахский', 'Русский', 'Английский', 'Турецкий', 'Немецкий', 'Китайский', 'Корейский'];
+// Suggestions for an applicant who has not chosen a sphere yet: something for everybody, not only for future
+// programmers. Once a sphere is chosen, its own subjects, interests and skills come first (professions.js).
+const SUBJECTS = ['Математика', 'Физика', 'Химия', 'Биология', 'Информатика', 'История Казахстана', 'Всемирная история', 'География', 'Английский язык', 'Казахский язык', 'Русский язык', 'Литература', 'Основы права'];
+const INTERESTS = ['Наука', 'Медицина', 'Программирование', 'Бизнес', 'Дизайн', 'Психология', 'История', 'Иностранные языки', 'Спорт', 'Музыка', 'Экология', 'Дебаты'];
+const SKILLS = ['Английский', 'Публичные выступления', 'Работа в команде', 'Письмо и эссе', 'Организация мероприятий', 'Анализ данных', 'Рисунок', 'Программирование', 'Работа в лаборатории', 'Работа с людьми'];
+const LANGUAGES = ['Казахский', 'Русский', 'Английский', 'Турецкий', 'Немецкий', 'Китайский', 'Корейский', 'Французский', 'Арабский'];
+
+/** The sphere's own suggestions first, then the general ones. */
+const withGeneral = (own: string[], general: string[]) => [...own, ...general.filter((g) => !own.some((o) => o.toLowerCase() === g.toLowerCase()))];
+const SCHOOL_TYPES: ApplicantProfile['schoolType'][] = ['standard', 'gymnasium', 'nis', 'bil', 'rfms', 'private', 'international'];
 
 export function FactEditor({ fact, value: v, set }: EditorProps & { fact: ProfileFact }) {
   const { t } = useI18n();
   const first = v.firstName ?? v.name.split(' ')[0] ?? '';
   const last = v.lastName ?? v.name.split(' ').slice(1).join(' ');
+  const direction = directionOf(v);
+  const inCollege = v.grade === 'college';
+  // The exam of American universities is asked only from those who look beyond Kazakhstan (or have already taken it).
+  const abroad = !v.targetRegions?.length || v.targetRegions.some((r) => r !== 'kazakhstan');
 
   switch (fact) {
     case 'name':
@@ -272,19 +285,21 @@ export function FactEditor({ fact, value: v, set }: EditorProps & { fact: Profil
     case 'grade':
       return (
         <Field fact="grade" label={t('fact.grade')}>
-          <Chips options={GRADES} value={v.grade} onChange={(x: EducationGrade) => set({ grade: x })} label={(g) => t(GRADE_LABELS[g])} />
+          <Chips options={GRADES} value={v.grade} onChange={(x: EducationGrade) => set({ grade: x, ...(x === 'college' ? { schoolType: 'college' as const } : v.schoolType === 'college' ? { schoolType: 'standard' as const } : {}) })} label={(g) => t(GRADE_LABELS[g])} />
         </Field>
       );
     case 'schoolType':
+      // Asked only from school pupils and graduates: a college student has already said where they study.
+      if (inCollege) return null;
       return (
-        <Field fact="schoolType" label={t('fact.schoolType')}>
-          <Chips options={Object.keys(SCHOOL_LABELS) as ApplicantProfile['schoolType'][]} value={v.schoolType} onChange={(x) => set({ schoolType: x })} label={(s) => t(SCHOOL_LABELS[s])} />
+        <Field fact="schoolType" label={t('fact.schoolType')} hint={t('pf.schoolType.hint')}>
+          <Chips options={SCHOOL_TYPES} value={v.schoolType} onChange={(x) => set({ schoolType: x })} label={(s) => t(SCHOOL_LABELS[s])} />
         </Field>
       );
     case 'schoolName':
       return (
-        <Field label={t('fact.schoolName')} optional>
-          <TextInput value={v.schoolName} onChange={(x) => set({ schoolName: x })} placeholder={t('pf.schoolName.ph')} />
+        <Field label={t(inCollege ? 'fact.collegeName' : 'fact.schoolName')} hint={t('pf.schoolName.hint')} optional>
+          <SchoolNameInput value={v.schoolName} onChange={(x) => set({ schoolName: x })} kind={inCollege ? 'college' : 'school'} placeholder={t(inCollege ? 'pf.collegeName.ph' : 'pf.schoolName.ph')} />
         </Field>
       );
     case 'gpa':
@@ -321,21 +336,21 @@ export function FactEditor({ fact, value: v, set }: EditorProps & { fact: Profil
     case 'profileSubjects':
       return (
         <Field fact="profileSubjects" label={t('fact.profileSubjects')} hint={t('pf.subjects.hint')}>
-          <TagsInput value={v.profileSubjects} onChange={(x) => set({ profileSubjects: x })} placeholder={t('pf.subjects.ph')} suggestions={SUBJECTS} />
+          <TagsInput value={v.profileSubjects} onChange={(x) => set({ profileSubjects: x })} placeholder={t('pf.subjects.ph')} suggestions={withGeneral(subjectsFor(direction), SUBJECTS)} />
         </Field>
       );
     case 'english':
       return (
         <Field fact="english" label={t('pf.englishLevel')} hint={t('pf.englishLevel.hint')}>
-          <Chips options={CEFR} value={v.englishLevel} onChange={(x: EnglishLevel) => set({ englishLevel: x })} label={(l) => l} />
+          <Chips options={CEFR} value={v.englishLevel} onChange={(x: EnglishLevel) => set({ englishLevel: x })} label={(l) => t(`pf.cefr.${l}`)} />
         </Field>
       );
     case 'exams':
       return (
         <div className="space-y-2.5">
-          <ScoreRow label="IELTS" hint={t('pf.ielts.hint')} has={v.hasIelts} score={v.ieltsScore} options={IELTS_SCORES} onChange={(has, score) => set({ hasIelts: has, ieltsScore: has ? score ?? 6.5 : undefined })} />
-          <ScoreRow label="SAT" hint={t('pf.sat.hint')} has={v.hasSat} score={v.satScore} min={400} max={1600} step={10} onChange={(has, score) => set({ hasSat: has, satScore: has ? score : undefined })} />
           <ScoreRow label={t('fact.value.unt')} hint={t('pf.unt.hint')} has={v.hasUnt} score={v.untScore} min={0} max={140} step={1} onChange={(has, score) => set({ hasUnt: has, untScore: has ? score : undefined })} />
+          <ScoreRow label="IELTS" hint={t('pf.ielts.hint')} has={v.hasIelts} score={v.ieltsScore} options={IELTS_SCORES} onChange={(has, score) => set({ hasIelts: has, ieltsScore: has ? score ?? 6.5 : undefined })} />
+          {(abroad || v.hasSat) && <ScoreRow label="SAT" hint={t('pf.sat.hint')} has={v.hasSat} score={v.satScore} min={400} max={1600} step={10} onChange={(has, score) => set({ hasSat: has, satScore: has ? score : undefined })} />}
         </div>
       );
     case 'otherExams':
@@ -359,13 +374,13 @@ export function FactEditor({ fact, value: v, set }: EditorProps & { fact: Profil
     case 'interests':
       return (
         <Field fact="interests" label={t('fact.interests')}>
-          <TagsInput value={v.interests} onChange={(x) => set({ interests: x })} placeholder={t('pf.interests.ph')} suggestions={INTERESTS} />
+          <TagsInput value={v.interests} onChange={(x) => set({ interests: x })} placeholder={t('pf.interests.ph')} suggestions={withGeneral(suggestionsFor(direction).interests, INTERESTS)} />
         </Field>
       );
     case 'skills':
       return (
         <Field label={t('fact.skills')} optional>
-          <TagsInput value={v.skills} onChange={(x) => set({ skills: x })} placeholder={t('pf.skills.ph')} suggestions={SKILLS} />
+          <TagsInput value={v.skills} onChange={(x) => set({ skills: x })} placeholder={t('pf.skills.ph')} suggestions={withGeneral(suggestionsFor(direction).skills, SKILLS)} />
         </Field>
       );
     case 'languages':
@@ -376,13 +391,13 @@ export function FactEditor({ fact, value: v, set }: EditorProps & { fact: Profil
       );
     case 'majors':
       return (
-        <Field fact="majors" label={t('fact.majors')}>
-          <Chips options={MAJORS} value={v.targetMajors} multi max={5} onChange={(x: IntendedMajor[]) => x.length && set({ targetMajors: x })} label={(m) => t(`quick.major.${m}`)} />
+        <Field fact="majors" label={t('dir.label')} hint={t('dir.hint')}>
+          <DirectionPicker value={v} set={set} />
         </Field>
       );
     case 'regions':
       return (
-        <Field fact="regions" label={t('fact.regions')}>
+        <Field fact="regions" label={t('fact.regions')} hint={t('pf.regions.hint')}>
           <Chips options={REGIONS} value={v.targetRegions} multi onChange={(x: TargetRegion[]) => x.length && set({ targetRegions: x })} label={(r) => t(`region.${r}`)} />
         </Field>
       );
@@ -394,20 +409,20 @@ export function FactEditor({ fact, value: v, set }: EditorProps & { fact: Profil
       );
     case 'targetTrack':
       return (
-        <Field label={t('fact.targetTrack')} optional>
-          <Chips options={['university', 'college', 'school', 'all'] as const} value={v.targetTrack || 'university'} onChange={(x) => set({ targetTrack: x })} label={(x) => t(`profile.track.${x}`)} />
+        <Field label={t('fact.targetTrack')} hint={t('pf.track.hint')}>
+          <Chips options={['university', 'college', 'school', 'all'] as const} value={v.targetTrack || 'university'} onChange={(x) => set({ targetTrack: x })} label={(x) => t(`pf.track.${x}`)} />
         </Field>
       );
     case 'budget':
       return (
         <Field fact="budget" label={t('fact.budget')} hint={t('pf.budget.hint')}>
-          <Chips options={['grant_only', 'up_to_5k', 'up_to_15k', 'above_25k'] as const} value={v.budgetTier} onChange={(x) => set({ budgetTier: x })} label={(b) => t(`quick.budget.${b}`)} />
+          <Chips options={['grant_only', 'up_to_5k', 'up_to_15k', 'above_25k'] as const} value={v.budgetTier} onChange={(x) => set({ budgetTier: x })} label={(b) => budgetLabel(b, t)} />
         </Field>
       );
     case 'careerGoal':
       return (
         <Field fact="careerGoal" label={t('fact.careerGoal')}>
-          <TextInput value={v.careerGoal} onChange={(x) => set({ careerGoal: x })} placeholder={t('profile.careerGoalPh')} />
+          <TextInput value={v.careerGoal} onChange={(x) => set({ careerGoal: x })} placeholder={suggestionsFor(direction).careers.length ? t('pf.careerGoal.ph', { list: suggestionsFor(direction).careers.slice(0, 3).join(', ') }) : t('profile.careerGoalPh')} />
         </Field>
       );
     case 'careerPlans':

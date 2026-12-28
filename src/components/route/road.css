@@ -1,0 +1,427 @@
+/* ==================================================================== */
+/* «Мой путь» → «Дорога поступления» (RoadMap.tsx)                       */
+/* A night-sky panel in any theme, like the radar: the road, its stops,  */
+/* the marker of «you are here». Colours are the night tokens of         */
+/* index.css (the panel carries `.dark`). See DESIGN.md → «Мой путь».     */
+/* ==================================================================== */
+
+.rm {
+  --draw: 1;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.07);
+  border-radius: 1.375rem;
+  background: #06080e;
+  color: var(--ink);
+}
+.rm > :not(.ar-sky) {
+  position: relative;
+  z-index: 1;
+}
+
+/* ------------------------------------------------------------- Header */
+.rm-head {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.5rem 1.25rem 0.25rem;
+}
+@media (min-width: 640px) {
+  .rm-head {
+    padding: 1.75rem 1.75rem 0.25rem;
+  }
+}
+@media (min-width: 1024px) {
+  .rm-head {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 2rem;
+    padding: 2rem 2.25rem 0.25rem;
+  }
+}
+.rm-title {
+  margin-top: 0.65rem;
+  font-size: clamp(1.375rem, 1.05rem + 1.1vw, 1.875rem);
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: -0.026em;
+  text-wrap: balance;
+  color: var(--ink-strong);
+}
+.rm-text {
+  margin-top: 0.5rem;
+  max-width: 40rem;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.rm-head-side {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+}
+@media (min-width: 1024px) {
+  .rm-head-side {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.9rem;
+  }
+}
+.rm-progress {
+  display: inline-flex;
+  align-items: baseline;
+}
+.rm-progress-n {
+  font-family: var(--font-display);
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-strong);
+}
+.rm-progress-of {
+  font-family: var(--font-display);
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.rm-progress-label {
+  margin-left: 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------------------------------------------------------------- Map */
+.rm-map {
+  position: relative;
+  container-type: inline-size;
+  margin: 0.25rem 0.75rem 0.75rem;
+}
+@media (min-width: 640px) {
+  .rm-map {
+    margin: 0.5rem 1.25rem 1.25rem;
+  }
+}
+.rm-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+/* Phones: the road is a narrow column drawn at 1 unit = 1 px. */
+.rm[data-layout="tall"] .rm-svg {
+  width: calc(var(--vw) * 1px);
+}
+
+/* The road: a soft shadow, pale shoulders, asphalt, a dashed centre line. */
+.rm-shadow {
+  stroke: #000;
+  opacity: 0.55;
+}
+.rm-shoulder {
+  stroke: rgb(238 240 245 / 0.17);
+}
+.rm-asphalt {
+  stroke: #121620;
+}
+.rm-lane {
+  stroke: rgb(238 240 245 / 0.26);
+  stroke-dasharray: 10 12;
+}
+/* The stretch behind the applicant: periwinkle edges, ivory lane markings that flow forward. */
+.rm-lit-edge {
+  stroke: rgb(157 177 236 / 0.62);
+}
+.rm-lit-asphalt {
+  stroke: #161c2c;
+}
+.rm-lit-lane {
+  stroke: #eef0f5;
+  stroke-dasharray: 10 12;
+}
+.rm[data-layout="tall"] .rm-lane,
+.rm[data-layout="tall"] .rm-lit-lane {
+  stroke-dasharray: 8 10;
+}
+.rm[data-live="true"][data-ready="true"] .rm-lit-lane {
+  animation: rm-flow 1.1s linear infinite;
+}
+.rm[data-layout="tall"][data-live="true"][data-ready="true"] .rm-lit-lane {
+  animation-name: rm-flow-tall;
+}
+@keyframes rm-flow {
+  to {
+    stroke-dashoffset: -22;
+  }
+}
+@keyframes rm-flow-tall {
+  to {
+    stroke-dashoffset: -18;
+  }
+}
+
+/* Stops on the road: start, done (a check in the Safety colour), current (a periwinkle ring), later (a hollow diamond), the end. */
+.rm-mark {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.rm-mark-start {
+  fill: #121620;
+  stroke: rgb(238 240 245 / 0.6);
+  stroke-width: 2;
+}
+.rm-mark-start-dot {
+  fill: rgb(238 240 245 / 0.85);
+}
+.rm-mark-end {
+  fill: #121620;
+  stroke: rgb(157 177 236 / 0.5);
+  stroke-width: 2;
+}
+.rm-mark-done {
+  fill: var(--tier-safety);
+  stroke: #06080e;
+  stroke-width: 2.5;
+}
+.rm-mark-check {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.rm-mark-current {
+  fill: #0c1020;
+  stroke: var(--signal);
+  stroke-width: 2.2;
+}
+.rm-mark-todo {
+  fill: #121620;
+  stroke: rgb(238 240 245 / 0.5);
+  stroke-width: 1.6;
+}
+
+/* «You are here»: a periwinkle waypoint with a slow ring. */
+.rm-marker-ring {
+  fill: rgb(157 177 236 / 0.18);
+  stroke: var(--signal);
+  stroke-width: 1.5;
+}
+.rm-marker-dot {
+  fill: var(--signal);
+  stroke: #06080e;
+  stroke-width: 2;
+}
+.rm-marker-pulse {
+  fill: none;
+  stroke: var(--signal);
+  stroke-width: 1.5;
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.rm[data-live="true"][data-ready="true"] .rm-marker-pulse {
+  animation: rm-pulse 2.6s var(--ease-out) infinite;
+}
+@keyframes rm-pulse {
+  from {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+}
+
+/* -------------------------------------------------------------- Labels */
+/* --u is one viewBox unit in px, so labels keep their place on the road at any width. */
+.rm-stops {
+  --u: calc(100cqw / var(--vw));
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+}
+/* A label appears as the road being drawn reaches its stop; the last one is fully in by the end of the drawing. */
+.rm-stop {
+  position: absolute;
+  width: 0;
+  height: 0;
+  opacity: clamp(0, calc((var(--draw) - var(--f) * 0.88) * 9), 1);
+}
+.rm-label {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  width: calc(190 * var(--u));
+  padding: 0.35rem 0.45rem;
+  border-radius: 0.75rem;
+  text-align: center;
+  pointer-events: auto;
+}
+.rm-stop[data-side="above"] .rm-label {
+  left: 0;
+  bottom: calc(24 * var(--u));
+  transform: translateX(-50%);
+}
+.rm-stop[data-side="below"] .rm-label {
+  left: 0;
+  top: calc(24 * var(--u));
+  transform: translateX(-50%);
+}
+/* The start and the goal sit at the ends of the road: their labels lean inwards. */
+.rm[data-layout="wide"] .rm-stop[data-kind="start"] .rm-label {
+  left: calc(-34 * var(--u));
+  width: auto;
+  align-items: flex-start;
+  text-align: left;
+  transform: none;
+}
+.rm[data-layout="wide"] .rm-stop[data-kind="goal"] .rm-label {
+  left: auto;
+  right: calc(-40 * var(--u));
+  top: calc(36 * var(--u));
+  width: calc(170 * var(--u));
+  align-items: flex-end;
+  text-align: right;
+  transform: none;
+}
+/* Phones: labels in one column to the right of the road. */
+.rm[data-layout="tall"] .rm-stops {
+  --u: 1px;
+}
+.rm-stop[data-side="right"] .rm-label {
+  left: calc((98 - var(--px)) * 1px);
+  top: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 0.5rem;
+  width: calc(100cqw - 104px);
+  text-align: left;
+  transform: translateY(-50%);
+}
+.rm-stop[data-side="right"] .rm-label-state {
+  grid-column: 2;
+}
+.rm-stop[data-side="right"][data-kind="start"] .rm-label {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rm-label-n {
+  font-family: var(--font-mono);
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.rm-label-name {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+  color: var(--ink-strong);
+}
+.rm-label-state {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--muted);
+}
+.rm-stop[data-status="done"] .rm-label-state {
+  color: var(--tier-safety);
+}
+.rm-stop[data-status="current"] .rm-label-state,
+.rm-label-link {
+  color: var(--signal);
+}
+.rm-stop[data-status="current"] .rm-label {
+  background: rgb(157 177 236 / 0.08);
+  box-shadow: inset 0 0 0 1px rgb(157 177 236 / 0.24);
+}
+
+.rm-label-btn {
+  border: 0;
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+.rm-label-btn:hover {
+  background: rgb(255 255 255 / 0.05);
+}
+.rm-stop[data-status="current"] .rm-label-btn:hover {
+  background: rgb(157 177 236 / 0.13);
+}
+.rm-label-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* The stop on the road is part of its button. */
+.rm-label-btn::after {
+  content: "";
+  position: absolute;
+}
+.rm-stop[data-side="above"] .rm-label-btn::after {
+  top: 100%;
+  left: 50%;
+  width: calc(36 * var(--u));
+  height: calc(40 * var(--u));
+  transform: translateX(-50%);
+}
+.rm-stop[data-side="below"] .rm-label-btn::after {
+  bottom: 100%;
+  left: 50%;
+  width: calc(36 * var(--u));
+  height: calc(40 * var(--u));
+  transform: translateX(-50%);
+}
+.rm-stop[data-side="right"] .rm-label-btn::after {
+  right: 100%;
+  top: 50%;
+  width: calc((98 - var(--px) + 14) * 1px);
+  height: 2rem;
+  transform: translateY(-50%);
+}
+
+/* The goal: a white coin with the main university's crest, like the crests on the radar. */
+.rm-goal-badge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: grid;
+  place-items: center;
+  width: max(34px, calc(46 * var(--u)));
+  height: max(34px, calc(46 * var(--u)));
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 0 0 2px var(--signal), 0 0 0 calc(7 * var(--u)) rgb(157 177 236 / 0.14), 0 10px 22px -10px rgb(0 0 0 / 0.9);
+  color: #0f1524;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.rm-goal-badge svg.lucide {
+  width: 55%;
+  height: 55%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rm-lit-lane,
+  .rm-marker-pulse {
+    animation: none !important;
+  }
+}

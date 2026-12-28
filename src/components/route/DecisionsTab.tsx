@@ -1,18 +1,21 @@
 // «Решения»: every decision of the route with why it stands, what it means and what comes after it. A new
 // choice first shows what it would change; only a confirmed change is applied and kept in the history.
+import { uniShort, uniName } from '../../utils/uniName';
+import { budgetLabel } from '../../utils/money';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, History, RotateCcw, Sparkles, X } from 'lucide-react';
-import type { BudgetTier, IntendedMajor, RouteDecisionId, TargetRegion } from '../../types';
+import type { BudgetTier, RouteDecisionId, TargetRegion } from '../../types';
 import { useI18n } from '../../i18n/I18nContext';
 import { UniversityCrest } from '../ui/UniversityCrest';
 import { TierBadge } from '../radar/parts';
 import { daysText, formatDate } from '../planner/ui';
 import { DiffView, Sub } from './parts';
-import { costText, decisionLabel } from './labels';
-import { COUNTRIES_BY_REGION, STEP_OPTIONS, UNT_SUBJECTS, activeCountries, costRange, decisionValue, parseWhere, previewDecision, whereMode, type WhereMode } from '../../utils/route';
+import { costText, decisionLabel, untList } from './labels';
+import { DirectionPicker } from '../profile/DirectionPicker';
+import { decodeDirection, encodeDirection } from '../../utils/direction';
+import { COUNTRIES_BY_REGION, STEP_OPTIONS, activeCountries, costRange, decisionValue, parseWhere, previewDecision, whereMode, type WhereMode } from '../../utils/route';
 import type { RouteActions } from './RouteSection';
 
-const MAJORS: IntendedMajor[] = ['cs_ai', 'software_eng', 'data_science', 'robotics', 'engineering', 'business_finance', 'economics', 'medicine_bio', 'international_law', 'media_design', 'natural_sciences', 'humanities', 'education', 'linguistics'];
 const BUDGETS: BudgetTier[] = ['grant_only', 'up_to_5k', 'up_to_15k', 'above_25k'];
 const ABROAD_REGIONS = ['asia', 'europe', 'usa_canada'] as const;
 /** Test policies with a dictionary label (school records keep a free-text description instead). */
@@ -123,8 +126,7 @@ export const DecisionsTab: React.FC<RouteActions> = (props) => {
 
   // --- funding / majors
   const cost = costRange(profile, view);
-  const draftMajors = (editing === 'major' ? draft : current('major')).split(',').filter(Boolean) as IntendedMajor[];
-  const untSubjects = Array.from(new Set((profile.targetMajors || []).map((m) => UNT_SUBJECTS[m])));
+  const untSubjects = untList(profile, lang, t);
   const kz = (profile.targetRegions || []).includes('kazakhstan');
 
   // --- primary
@@ -221,7 +223,7 @@ export const DecisionsTab: React.FC<RouteActions> = (props) => {
       </Card>
 
       {/* Funding */}
-      <Card id="funding" title={t('route.decision.funding')} value={t(`quick.budget.${profile.budgetTier}`)}>
+      <Card id="funding" title={t('route.decision.funding')} value={budgetLabel(profile.budgetTier, t)}>
         <Explain why={t(`quick.budget.${profile.budgetTier}.hint`)} means={t(`route.funding.${profile.budgetTier}.means`)} next={cost ? t('route.funding.cost', { cost: costText(cost, t, lang) }) : t('route.funding.noCost')} />
         {change('funding', (
           <>
@@ -229,7 +231,7 @@ export const DecisionsTab: React.FC<RouteActions> = (props) => {
             {BUDGETS.map((b) => (
               <button key={b} type="button" role="radio" aria-checked={draft === b} onClick={() => setDraft(b)} className={`text-left rounded-xl border p-3.5 transition-colors ${draft === b ? 'border-[var(--ink-strong)] bg-[var(--surface-raised)]' : 'border-[var(--line)] bg-[var(--surface-raised)] hover:border-[var(--line-strong)]'}`}>
                 <span className="flex items-center justify-between gap-2 text-sm font-semibold text-slate-900 dark:text-white">
-                  {t(`quick.budget.${b}`)} {draft === b && <Check className="w-4 h-4 shrink-0" />}
+                  {budgetLabel(b, t)} {draft === b && <Check className="w-4 h-4 shrink-0" />}
                 </span>
                 <span className="block text-xs text-slate-500 dark:text-zinc-400 mt-1">{t(`quick.budget.${b}.hint`)}</span>
               </button>
@@ -243,34 +245,22 @@ export const DecisionsTab: React.FC<RouteActions> = (props) => {
       <Card id="major" title={t('route.decision.major')} value={decisionLabel('major', current('major'), t)}>
         <Explain
           why={profile.careerGoal ? t('route.major.career', { career: profile.careerGoal }) : t('route.major.why')}
-          means={kz && untSubjects.length ? t('route.major.unt', { list: untSubjects.map((k) => t(k)).join('; ') }) : t('route.major.means')}
+          means={kz && view.exams.some((e) => e.id === 'unt') && untSubjects.length ? `${t('route.major.unt', { list: untSubjects.join('; ') })} ${t('route.unt.check')}` : t('route.major.means')}
           next={t('route.major.next')}
         />
         {change('major', (
-          <>
-          <p className="text-xs text-slate-500 dark:text-zinc-400">{t('route.major.hint')}</p>
-          <div className="flex flex-wrap gap-1.5">
-            {MAJORS.map((m) => (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={draftMajors.includes(m)}
-                onClick={() => {
-                  const next = draftMajors.includes(m) ? draftMajors.filter((x) => x !== m) : draftMajors.length < 3 ? [...draftMajors, m] : draftMajors;
-                  if (next.length) setDraft(next.join(','));
-                }}
-                className="ar-chip"
-              >
-                {t(`quick.major.${m}`)}
-              </button>
-            ))}
-          </div>
-        </>
+          <DirectionPicker
+            value={{ ...profile, ...decodeDirection(editing === 'major' ? draft : current('major')) }}
+            set={(patch) => {
+              // The last sphere cannot be dropped here: a route always has a direction.
+              if (patch.targetMajors?.length) setDraft(encodeDirection({ targetMajors: patch.targetMajors, targetSpheres: patch.targetSpheres, targetProfessions: patch.targetProfessions }));
+            }}
+          />
         ))}
       </Card>
 
       {/* Main university and plan B */}
-      <Card id="primary" title={t('route.decision.primary')} value={view.primary.primary ? view.primary.primary.uni.name : t('route.primary.notChosen')}>
+      <Card id="primary" title={t('route.decision.primary')} value={view.primary.primary ? uniName(view.primary.primary.uni) : t('route.primary.notChosen')}>
         {view.list.items.length === 0 ? (
           <p className="text-sm text-slate-500 dark:text-zinc-400">{t('route.primary.emptyList')}</p>
         ) : (
@@ -282,7 +272,7 @@ export const DecisionsTab: React.FC<RouteActions> = (props) => {
                     ? t('route.primary.why', { n: view.primary.primary.probability })
                     : t('route.primary.whyWorld')
                   : view.primary.suggestedPrimary
-                    ? t('route.primary.suggest', { name: view.primary.suggestedPrimary.uni.shortName })
+                    ? t('route.primary.suggest', { name: uniShort(view.primary.suggestedPrimary.uni) })
                     : t('route.primary.none')
               }
               means={
@@ -294,7 +284,7 @@ export const DecisionsTab: React.FC<RouteActions> = (props) => {
                   t('route.primary.means')
                 )
               }
-              next={backupIds.length ? t('route.primary.backups', { list: view.primary.backups.map((b) => b.uni.shortName).join(', ') }) : t('route.primary.backupHint')}
+              next={backupIds.length ? t('route.primary.backups', { list: view.primary.backups.map((b) => uniShort(b.uni)).join(', ') }) : t('route.primary.backupHint')}
             />
             {editing === 'primary' ? (
               <div className="rounded-xl border border-[var(--line-strong)] bg-[var(--surface-subtle)] p-4 space-y-3 animate-fadeIn">
@@ -304,7 +294,7 @@ export const DecisionsTab: React.FC<RouteActions> = (props) => {
                       <button type="button" role="radio" aria-checked={primaryDraft === it.uni.id} onClick={() => setDraft(it.uni.id)} className={`w-full flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${primaryDraft === it.uni.id ? 'border-[var(--ink-strong)] bg-[var(--surface-raised)]' : 'border-[var(--line)] bg-[var(--surface-raised)] hover:border-[var(--line-strong)]'}`}>
                         <UniversityCrest uni={it.uni} size={32} rounded="rounded-lg" />
                         <span className="flex-1 min-w-0">
-                          <span className="block text-sm font-semibold text-slate-900 dark:text-white truncate">{it.uni.shortName}</span>
+                          <span className="block text-sm font-semibold text-slate-900 dark:text-white truncate">{uniShort(it.uni)}</span>
                           <span className="block text-xs text-slate-500 dark:text-zinc-400 truncate">
                             {it.uni.flag} {it.uni.city || tx(it.uni.country)} · {it.known ? `≈${it.probability}%` : t('route.world.noChance')}
                           </span>
@@ -344,7 +334,7 @@ export const DecisionsTab: React.FC<RouteActions> = (props) => {
                   .filter((it) => it.uni.id !== view.primary.primary?.uni.id)
                   .map((it) => (
                     <button key={it.uni.id} type="button" aria-pressed={backupIds.includes(it.uni.id)} onClick={() => setBackups(backupIds.includes(it.uni.id) ? backupIds.filter((x) => x !== it.uni.id) : [...backupIds, it.uni.id])} className="ar-chip">
-                      {it.uni.shortName} {it.known && <span className="font-mono text-[11px] opacity-70">≈{it.probability}%</span>}
+                      {uniShort(it.uni)} {it.known && <span className="font-mono text-[11px] opacity-70">≈{it.probability}%</span>}
                     </button>
                   ))}
               </div>

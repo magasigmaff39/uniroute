@@ -295,6 +295,7 @@ function openStream(model, opts, body, ttftMs) {
   first.catch(() => {}); // avoid unhandled rejection when nobody awaits the loser
   let emitted = '';
   let finishReason = null;
+  let usage = null;
   let timer = setTimeout(() => controller.abort(new Error('ttft-timeout')), ttftMs);
   opts.signal?.addEventListener('abort', () => controller.abort(new Error('client-abort')));
 
@@ -353,13 +354,15 @@ function openStream(model, opts, body, ttftMs) {
             queue.push(text);
           }
           if (candidate?.finishReason) finishReason = candidate.finishReason;
+          // The last chunk carries the token counts of the whole answer.
+          if (json.usageMetadata) usage = json.usageMetadata;
         }
       }
       clearTimeout(timer);
       if (!emitted.trim()) throw new Error(`[${model}] пустой ответ (${finishReason || 'empty'})`);
       markHealthy(model);
       queue.close();
-      return { text: emitted, finishReason };
+      return { text: emitted, finishReason, usage };
     } catch (err) {
       clearTimeout(timer);
       const reason = controller.signal.reason?.message || err?.message || 'error';
@@ -372,7 +375,7 @@ function openStream(model, opts, body, ttftMs) {
       }
       // Broke mid-answer: deliver what we have.
       queue.close();
-      return { text: emitted, finishReason: 'INTERRUPTED' };
+      return { text: emitted, finishReason: 'INTERRUPTED', usage };
     }
   })();
   result.catch(() => {});
@@ -461,6 +464,6 @@ export async function* geminiStream(opts) {
   }
 
   for await (const text of winner.tokens) yield { type: 'token', text };
-  const { text, finishReason } = await winner.result;
-  yield { type: 'done', model: winner.model, provider: 'gemini', text, finishReason };
+  const { text, finishReason, usage } = await winner.result;
+  yield { type: 'done', model: winner.model, provider: 'gemini', text, finishReason, usage };
 }

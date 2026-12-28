@@ -1,3 +1,4 @@
+import { uniShort, uniName } from '../utils/uniName';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   X,
@@ -39,7 +40,8 @@ import type {
   TaskCategory,
   UploadedDocument,
 } from '../types';
-import { portfolioApi, tasksApi, documentsApi, ApiError, type PortfolioMeta } from '../lib/api';
+import { portfolioApi, tasksApi, documentsApi, type PortfolioMeta } from '../lib/api';
+import { errorText } from '../lib/errorText';
 import { UNIVERSITY_DATABASE } from '../data/universities';
 import { useI18n } from '../i18n/I18nContext';
 import { ListSkeleton } from './ui/Lazy';
@@ -180,8 +182,8 @@ export const PortfolioModal: React.FC<PortfolioModalProps> = ({ isOpen, onClose,
   const evalCaption = useProgressCaptions(evaluating, [t('progress.reading'), t('progress.rubric'), t('progress.universities'), t('progress.plan'), t('progress.finishing')]);
 
   const describeError = useCallback(
-    (err: unknown) => (err instanceof ApiError ? (err.code === 'NETWORK' ? t('common.backendOffline') : err.message) : err instanceof Error ? err.message : t('common.error')),
-    [t],
+    (err: unknown) => errorText(err, t, lang),
+    [t, lang],
   );
 
   const load = useCallback(async () => {
@@ -796,7 +798,7 @@ export const PortfolioModal: React.FC<PortfolioModalProps> = ({ isOpen, onClose,
                                     className="ar-chip min-h-8 py-1 pl-1 pr-2.5 text-xs font-semibold"
                                   >
                                     <UniversityCrest uni={u} size={20} rounded="rounded-md" />
-                                    {u.shortName}
+                                    {uniShort(u)}
                                   </button>
                                 );
                               })}
@@ -871,8 +873,8 @@ export const PortfolioModal: React.FC<PortfolioModalProps> = ({ isOpen, onClose,
                                     return full ? <UniversityCrest uni={full} size={30} rounded="rounded-lg" /> : null;
                                   })()}
                                   <div className="min-w-0">
-                                    <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{u.shortName || u.name}</p>
-                                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">{u.name}</p>
+                                    <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{uniShort(u)}</p>
+                                    <p className="text-[11px] text-slate-500 dark:text-zinc-400 truncate">{uniName(u)}</p>
                                   </div>
                                 </div>
                                 {u.tier && (
@@ -987,7 +989,7 @@ export const PortfolioModal: React.FC<PortfolioModalProps> = ({ isOpen, onClose,
                         {evaluation.perUniversity.map((u) => (
                           <div key={u.id} className={`${panelCls} p-4 space-y-1.5 min-w-0`}>
                             <div className="flex items-start justify-between gap-2">
-                              <div className="text-sm font-semibold text-slate-900 dark:text-white min-w-0">{u.name}</div>
+                              <div className="text-sm font-semibold text-slate-900 dark:text-white min-w-0">{uniName(u)}</div>
                               <div className="text-right shrink-0">
                                 <div className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white">
                                   {u.fit}

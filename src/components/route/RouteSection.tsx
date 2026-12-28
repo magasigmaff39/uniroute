@@ -1,7 +1,7 @@
 // «Мой путь»: the applicant's own route to the next level of education — the stages from where they are now,
 // the decisions behind it (and what changes when one changes), the applications and the checking of facts.
 import React, { useMemo, useState } from 'react';
-import type { AdmissionAnswer, ApplicantProfile, ApplicationRecord, NavTarget, PracticeAttempt, RouteDecisionId, RouteState, StudyGoal } from '../../types';
+import type { AdmissionAnswer, ApplicantProfile, ApplicationRecord, NavTarget, PracticeAttempt, RouteCustomStep, RouteDecisionId, RouteState, StudyGoal } from '../../types';
 import type { Planner } from '../../hooks/usePlanner';
 import type { TasksStore } from '../../hooks/useTasks';
 import { useI18n } from '../../i18n/I18nContext';
@@ -33,6 +33,8 @@ export interface RouteActions {
   updateAnswer: (id: string, patch: Partial<AdmissionAnswer>) => void;
   removeAnswer: (id: string) => void;
   setNote: (key: string, text: string) => void;
+  /** The applicant's own plan: add, edit, reorder and remove steps */
+  setCustomSteps: (fn: (steps: RouteCustomStep[]) => RouteCustomStep[]) => void;
   /** Attempts at an official practice test (empty list removes the log) */
   logPractice: (testId: string, attempts: PracticeAttempt[]) => void;
   createTasks: (tasks: PlannedTask[]) => Promise<void>;
@@ -125,6 +127,7 @@ export const RouteSection: React.FC<RouteSectionProps> = ({ profile, effectivePr
     updateAnswer: (id, patch) => planner.updateRoute((r) => ({ ...r, answers: (r.answers || []).map((a) => (a.id === id ? { ...a, ...patch } : a)) })),
     removeAnswer: (id) => planner.updateRoute((r) => ({ ...r, answers: (r.answers || []).filter((a) => a.id !== id) })),
     setNote: (key, text) => planner.updateRoute((r) => ({ ...r, notes: { ...(r.notes || {}), [key]: text } })),
+    setCustomSteps: (fn) => planner.updateRoute((r) => ({ ...r, customSteps: fn(r.customSteps || []) })),
     logPractice: (testId, attempts) =>
       planner.updateRoute((r) => {
         const practice = { ...(r.practice || {}) };

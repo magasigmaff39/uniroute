@@ -11,6 +11,7 @@ import { GoalPicker } from '../goal/GoalPicker';
 import { goalConfig } from '../../utils/goals';
 import { describeApiError } from '../planner/ui';
 import { SectionHeader } from './ui';
+import { AccountSecurity } from './AccountSecurity';
 
 interface SettingsSectionProps {
   user: UserAccount;
@@ -19,6 +20,7 @@ interface SettingsSectionProps {
   onRetakeTest: () => void;
   onReset: () => void;
   onLogout: () => void;
+  onUserChange: (user: UserAccount) => void;
 }
 
 /** One setting: the title (and a hint) above its control, so a card has no empty column on the right. */
@@ -45,7 +47,7 @@ const Card: React.FC<{ icon: React.FC<{ className?: string }>; title: string; ch
 );
 
 /** «Настройки»: everything that is not information about the applicant. */
-export const SettingsSection: React.FC<SettingsSectionProps> = ({ user, profile, onSave, onRetakeTest, onReset, onLogout }) => {
+export const SettingsSection: React.FC<SettingsSectionProps> = ({ user, profile, onSave, onRetakeTest, onReset, onLogout, onUserChange }) => {
   const { t, lang, setLang, languages } = useI18n();
   const { theme, toggleTheme } = useTheme();
   const { notify } = useToast();
@@ -145,6 +147,8 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({ user, profile,
           </Row>
         </Card>
       </div>
+
+      <AccountSecurity user={user} onUserChange={onUserChange} onLogout={onLogout} />
     </div>
   );
 };

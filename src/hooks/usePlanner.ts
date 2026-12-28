@@ -27,6 +27,7 @@ function normalizeRoute(input: unknown): RouteState {
     history: Array.isArray(r.history) ? r.history.filter((h) => h && typeof h === 'object' && typeof h.decision === 'string') : [],
     notes: objectOr(r.notes, {}),
     practice: objectOr(r.practice, {}),
+    customSteps: Array.isArray(r.customSteps) ? r.customSteps.filter((x) => x && typeof x === 'object' && typeof x.title === 'string' && typeof x.id === 'string') : [],
   };
 }
 

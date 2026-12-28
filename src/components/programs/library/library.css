@@ -1,0 +1,1418 @@
+/* ==================================================================== */
+/* Course library — «Курсы и программы → Курсы»                          */
+/* UniRoute's courses are cloth-bound books in a bookcase. Hover or      */
+/* focus pulls a book forward and turns it to show its cover; a click    */
+/* opens it. Colours are the palette of index.css, written out here      */
+/* (token named in the comment) because this file is loaded with its     */
+/* chunk, outside Tailwind. See DESIGN.md → «Библиотека курсов».          */
+/* ==================================================================== */
+
+/* -------------------------------------------------------------- Theme */
+.lib-root,
+.lib-modal {
+  --lib-shadow: 11 14 22;
+  --lib-frame: #ffffff; /* surface-raised */
+  --lib-wall-1: #e4e7ed;
+  --lib-wall-2: #eff1f4;
+  --lib-board-top: #f8f9fa;
+  --lib-board-1: #ffffff;
+  --lib-board-2: #e7eaef;
+  --lib-board-edge: #d2d6df; /* line-strong */
+  --lib-label-bg: #eef0f4; /* slate-100 */
+  --lib-label-ink: #474e5e; /* slate-600 */
+  --lib-edge-1: #f7f8fa;
+  --lib-edge-2: #d3d7df;
+  --lib-paper: #fcfcfd;
+  --lib-paper-line: #e5e8ee; /* line */
+  --lib-page-ink: #1b2130; /* ink */
+  --lib-page-muted: #5d6577; /* muted */
+  --lib-stamp: #2b3d79; /* blue-800 */
+  --lib-decor-metal: #2f3441; /* zinc-700 */
+  --lib-globe-sea: #2a438e; /* brand */
+  --lib-globe-land: #5a72c0; /* signal */
+  --lib-globe-line: #e5ebf9; /* signal-100 */
+  --lib-tube: #1c2442;
+  --lib-tube-2: #2b3456;
+  --lib-band: #8ea5e2; /* signal-400 */
+  --lib-stack-1: #2a438e;
+  --lib-stack-1-foil: #eef1fa;
+  --lib-stack-2: #eceef3;
+  --lib-stack-2-foil: #161a25;
+  --lib-stack-3: #375b6e; /* cyan-700 */
+  --lib-cap-dark: color-mix(in oklab, var(--brand-cap), #000 34%);
+  --lib-decor-ceramic: #1f2534;
+  --lib-mark: #eef0f5;
+  --lib-mark-cap: #9db1ec;
+}
+
+.dark .lib-root,
+.dark .lib-modal {
+  --lib-shadow: 0 0 0;
+  --lib-frame: #0d1017;
+  --lib-wall-1: #040509;
+  --lib-wall-2: #080a10;
+  --lib-board-top: #1e2230;
+  --lib-board-1: #171b26;
+  --lib-board-2: #0e1119;
+  --lib-board-edge: #282d3b; /* line-strong */
+  --lib-label-bg: #090c12;
+  --lib-label-ink: #9aa1b1; /* zinc-400 */
+  --lib-edge-1: #8e95a6;
+  --lib-edge-2: #5d6474;
+  --lib-paper: #131722;
+  --lib-paper-line: #232836;
+  --lib-page-ink: #e4e7ee;
+  --lib-page-muted: #9aa1b1;
+  --lib-stamp: #a3b5e3; /* blue-300 */
+  --lib-decor-metal: #9aa1b1;
+  --lib-globe-sea: #34509e;
+  --lib-globe-land: #6d84cf;
+  --lib-tube: #3e4f86; /* signal-800 */
+  --lib-tube-2: #4a5ea3; /* signal-700 */
+  --lib-band: #c3d0f5;
+  --lib-stack-1: #34509e;
+  --lib-stack-2: #cfd4df;
+  --lib-stack-3: #42687c;
+  --lib-decor-ceramic: #d5dae4;
+  --lib-mark: #0f1524;
+  --lib-mark-cap: #3f5bb5;
+}
+
+/* -------------------------------------------------------------- Cloth */
+/* --foil is the stamped lettering: ivory on dark cloth, ink on the light ones. */
+.lib-book,
+.lib-cover-art,
+.lib-reader {
+  --cloth: #2a438e;
+  --foil: #eef1fa;
+  --foil-soft: rgb(238 241 250 / 0.66);
+  --foil-line: rgb(238 241 250 / 0.3);
+  --foil-cap: #a9bcf0;
+  --deboss: rgb(0 0 0 / 0.3);
+  --cloth-hi: color-mix(in oklab, var(--cloth), #ffffff 14%);
+  --cloth-lo: color-mix(in oklab, var(--cloth), #000000 32%);
+}
+[data-cloth="ink"] { --cloth: #1c2442; } /* blue-950, lifted */
+[data-cloth="sapphire"] { --cloth: #2a438e; } /* brand */
+[data-cloth="periwinkle"] { --cloth: #5a72c0; --foil: #ffffff; --foil-soft: rgb(255 255 255 / 0.74); --foil-line: rgb(255 255 255 / 0.36); --foil-cap: #e5ebf9; } /* signal-600 */
+[data-cloth="steel"] { --cloth: #375b6e; --foil-cap: #c3dbe5; } /* cyan-700 */
+[data-cloth="indigo"] { --cloth: #423e78; --foil-cap: #cfcfee; } /* indigo-800 */
+[data-cloth="graphite"] { --cloth: #2f3441; --foil: #dfe5f6; --foil-cap: #9db1ec; } /* zinc-700 */
+[data-cloth="ivory"] { --cloth: #eceef3; --foil: #161a25; --foil-soft: rgb(22 26 37 / 0.6); --foil-line: rgb(22 26 37 / 0.22); --foil-cap: #3f5bb5; --deboss: rgb(255 255 255 / 0.7); } /* ivory, ink lettering */
+[data-cloth="mist"] { --cloth: #c8d3ee; --foil: #1b2647; --foil-soft: rgb(27 38 71 / 0.66); --foil-line: rgb(27 38 71 / 0.24); --foil-cap: #2b3d79; --deboss: rgb(255 255 255 / 0.55); } /* blue-200 */
+.dark [data-cloth="ink"] { --cloth: #252f55; }
+.dark [data-cloth="graphite"] { --cloth: #393f4f; }
+.dark [data-cloth="ivory"] { --cloth: #cdd2dd; }
+.dark [data-cloth="mist"] { --cloth: #a6b7e2; }
+
+/* ----------------------------------------------------------- Bookcase */
+.lib-case {
+  container: lib-case / inline-size;
+  position: relative;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: var(--lib-frame);
+  box-shadow: 0 1px 2px rgb(var(--lib-shadow) / 0.05), 0 36px 64px -44px rgb(var(--lib-shadow) / 0.45);
+}
+
+.lib-cubbies {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+@container lib-case (min-width: 50rem) {
+  .lib-cubbies {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lib-cubby:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* A compartment: a recessed back wall lit from above, boards drawn under every row of books. */
+.lib-cubby {
+  --hmax: 224; /* the tallest spine, px at scale 1 */
+  --front: 22px; /* front edge of a board */
+  --top: 8px; /* the top of a board seen from slightly above */
+  container: lib-cubby / inline-size;
+  position: relative;
+  border-radius: 13px;
+  background: linear-gradient(180deg, var(--lib-wall-1), var(--lib-wall-2) 75%);
+  box-shadow:
+    inset 0 26px 28px -26px rgb(var(--lib-shadow) / 0.32),
+    inset 16px 0 22px -20px rgb(var(--lib-shadow) / 0.18),
+    inset -16px 0 22px -20px rgb(var(--lib-shadow) / 0.18);
+}
+/* A book turning out of its compartment is drawn over the neighbouring one. */
+.lib-cubby:hover,
+.lib-cubby:focus-within {
+  z-index: 2;
+}
+.dark .lib-cubby::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 75%;
+  border-radius: inherit;
+  background: radial-gradient(60% 75% at 50% 0%, rgb(157 177 236 / 0.075), transparent 72%);
+  pointer-events: none;
+}
+
+/* Books wrap onto as many boards as they need: every row is one --level tall and the board repeats with it. */
+.lib-books {
+  --s: 1;
+  --level: calc(var(--hmax) * var(--s) * 1px + 46px);
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  column-gap: 3px;
+  margin: 0;
+  padding: 0 20px;
+  list-style: none;
+  background-image:
+    linear-gradient(
+      180deg,
+      transparent calc(100% - var(--front) - var(--top)),
+      var(--lib-board-top) calc(100% - var(--front) - var(--top)) calc(100% - var(--front) - 1px),
+      var(--lib-board-edge) calc(100% - var(--front) - 1px) calc(100% - var(--front)),
+      var(--lib-board-1) calc(100% - var(--front)),
+      var(--lib-board-2) calc(100% - 1px),
+      var(--lib-board-edge) calc(100% - 1px)
+    ),
+    linear-gradient(180deg, rgb(var(--lib-shadow) / 0.2), transparent 24px);
+  background-size: 100% var(--level);
+}
+@container lib-cubby (max-width: 30rem) {
+  .lib-books {
+    --s: 0.86;
+    padding-inline: 16px;
+  }
+}
+@container lib-cubby (max-width: 23rem) {
+  .lib-books {
+    --s: 0.76;
+    column-gap: 2px;
+    padding-inline: 12px;
+  }
+}
+
+/* The label holder on the front edge of the lowest board. */
+.lib-label {
+  position: absolute;
+  z-index: 2;
+  left: 20px;
+  bottom: calc((var(--front) - 16px) / 2);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: calc(100% - 40px);
+  height: 16px;
+  padding: 0 0.55rem;
+  border-radius: 3px;
+  background: var(--lib-label-bg);
+  box-shadow: inset 0 1px 2px rgb(var(--lib-shadow) / 0.16), 0 1px 0 rgb(255 255 255 / 0.55);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--lib-label-ink);
+}
+.dark .lib-label {
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.7), 0 1px 0 rgb(255 255 255 / 0.04);
+}
+.lib-label-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+/* -------------------------------------------------------------- Books */
+/* The slot keeps the book's place on the board and gives it a viewpoint slightly above the shelf. */
+.lib-slot {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  height: var(--level);
+  padding-bottom: var(--front);
+  perspective: 1100px;
+  perspective-origin: 50% 0;
+  transition: transform 560ms var(--ease-out), z-index 0s linear 720ms;
+  animation: lib-settle 820ms var(--ease-spring) backwards;
+  animation-delay: calc(var(--i, 0) * 50ms + 80ms);
+}
+/* Contact shadow on the board. */
+.lib-slot::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -4px;
+  right: -4px;
+  bottom: calc(var(--front) - 4px);
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--lib-shadow) / 0.42), transparent);
+  transition: transform 640ms var(--ease-out), opacity 640ms ease;
+}
+
+.lib-book {
+  --bw: calc(var(--t) * var(--s) * 1px);
+  --bh: calc(var(--hr) * var(--hmax) * var(--s) * 1px);
+  --bd: calc(var(--bh) * 0.7);
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--bw);
+  height: var(--bh);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--foil);
+  font: inherit;
+  transform-style: preserve-3d;
+  transform-origin: 50% 100% 0;
+  transition: transform 760ms cubic-bezier(0.2, 0.85, 0.25, 1), visibility 0s;
+  -webkit-tap-highlight-color: transparent;
+}
+.lib-book:focus-visible {
+  outline: none;
+}
+
+.lib-face {
+  position: absolute;
+  display: block;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+/* Spine: cloth rounded by the light (bright edge left, shade right) and a fine weave. */
+.lib-spine {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow: hidden;
+  border-radius: 2px 2px 1px 1px;
+  background: linear-gradient(90deg, var(--cloth-hi) 0%, var(--cloth) 26%, var(--cloth) 64%, var(--cloth-lo) 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 -2px 0 rgb(0 0 0 / 0.16);
+}
+.lib-spine::before,
+.lib-spine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.lib-spine::before {
+  background:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.04) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.045) 0 1px, transparent 1px 3px);
+}
+/* The spine catches the light as the book turns. */
+.lib-spine::after {
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.2), transparent 55%);
+  opacity: 0;
+  transition: opacity 500ms ease;
+}
+.lib-spine > * {
+  position: relative;
+  z-index: 1;
+}
+
+.lib-spine-head {
+  flex: none;
+  margin-top: calc(11px * var(--s));
+  font-family: var(--font-mono);
+  font-size: calc(9px * var(--s) + 0.5px);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  font-variant-numeric: tabular-nums;
+  color: var(--foil-soft);
+}
+/* Read top to bottom. A long title wraps onto a second line, as on a real spine; vertical text is as wide as
+   its lines, so max-width caps it at two and anything beyond is clipped. */
+.lib-spine-title {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-width: min(calc(100% - 6px), 2.3em);
+  margin-block: calc(12px * var(--s));
+  writing-mode: vertical-rl;
+  text-align: center;
+  font-family: var(--font-display);
+  font-size: clamp(10px, calc(var(--bw) * 0.27), 13px);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: 0.015em;
+  text-wrap: balance;
+  overflow: hidden;
+  color: var(--foil);
+  text-shadow: 0 1px 0 var(--deboss);
+}
+.lib-spine-foot {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  margin-bottom: calc(11px * var(--s));
+  color: var(--foil);
+}
+.lib-spine-mark {
+  height: calc(15px * var(--s));
+  opacity: 0.92;
+}
+
+/* Bindings — raised bands under the head and over the tail. */
+.lib-spine[data-binding="bands"] .lib-spine-head::after,
+.lib-spine[data-binding="bands"] .lib-spine-foot::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 120px;
+  height: 4px;
+  transform: translateX(-50%);
+  border-block: 1px solid var(--foil-line);
+}
+.lib-spine[data-binding="bands"] .lib-spine-head::after {
+  top: calc(100% + 7px * var(--s));
+}
+.lib-spine[data-binding="bands"] .lib-spine-foot::before {
+  bottom: calc(100% + 7px * var(--s));
+}
+/* — a paper classmark at the head. */
+.lib-spine[data-binding="label"] .lib-spine-head {
+  align-self: stretch;
+  margin: calc(14px * var(--s)) calc(5px * var(--s)) 0;
+  padding: calc(6px * var(--s)) 0;
+  border-radius: 2px;
+  text-align: center;
+  background: #f3f4f7;
+  color: #353b4a;
+  box-shadow: 0 1px 1px rgb(0 0 0 / 0.2), inset 0 0 0 1px rgb(22 26 37 / 0.06);
+}
+[data-cloth="ivory"] .lib-spine[data-binding="label"] .lib-spine-head,
+[data-cloth="mist"] .lib-spine[data-binding="label"] .lib-spine-head {
+  background: #1f2a4d;
+  color: #e5ebf9;
+}
+/* — a band of lighter cloth at the tail, with the publisher's mark. */
+.lib-spine[data-binding="block"] .lib-spine-foot {
+  align-self: stretch;
+  margin-bottom: 0;
+  padding: calc(12px * var(--s)) 0 calc(13px * var(--s));
+  background: color-mix(in oklab, var(--cloth), var(--foil) 16%);
+  box-shadow: inset 0 1px 0 var(--foil-line);
+}
+/* — fine rules down both edges. */
+.lib-spine-rule {
+  display: none;
+}
+.lib-spine[data-binding="rule"] .lib-spine-rule {
+  position: absolute;
+  z-index: 0;
+  display: block;
+  inset: calc(7px * var(--s)) calc(3px * var(--s));
+  border-inline: 1px solid var(--foil-line);
+}
+
+/* The front cover and the top of the page block: the other faces of the box, folded back from the spine. */
+.lib-cover {
+  top: 0;
+  left: 100%;
+  width: var(--bd);
+  height: 100%;
+  overflow: hidden;
+  border-radius: 0 3px 3px 0;
+  /* Seen only once the book turns: it lifts the cover off the books behind it. */
+  box-shadow: 14px 10px 28px -10px rgb(0 0 0 / 0.42);
+  transform-origin: 0 50%;
+  transform: rotateY(90deg);
+}
+.lib-top {
+  left: 1px;
+  bottom: 100%;
+  width: calc(100% - 2px);
+  height: var(--bd);
+  transform-origin: 50% 100%;
+  transform: rotateX(90deg);
+  background: repeating-linear-gradient(90deg, var(--lib-edge-2) 0 1px, var(--lib-edge-1) 1px 2.5px);
+  box-shadow: inset 2px 0 0 var(--cloth-lo), inset -2px 0 0 var(--cloth-lo);
+}
+
+/* Pull the book forward and turn it to show the cover; its neighbours make room. */
+@media (hover: hover) and (pointer: fine) {
+  .lib-slot:hover {
+    z-index: 6;
+    transition: transform 560ms var(--ease-out), z-index 0s;
+  }
+  .lib-slot:hover .lib-book {
+    transform: translate3d(0, -14px, 52px) rotateY(-38deg);
+  }
+  .lib-slot:hover .lib-spine::after {
+    opacity: 1;
+  }
+  .lib-slot:hover::after {
+    opacity: 0.5;
+    transform: translateX(34%) scaleX(2.4);
+  }
+  .lib-slot:hover + .lib-slot {
+    transform: translateX(12px);
+  }
+  .lib-slot:hover + .lib-slot + .lib-slot {
+    transform: translateX(6px);
+  }
+  .lib-slot:hover .lib-book:active {
+    transform: translate3d(0, -9px, 30px) rotateY(-32deg);
+    transition-duration: 160ms;
+  }
+}
+.lib-slot:has(.lib-book:focus-visible) {
+  z-index: 6;
+  transition: transform 560ms var(--ease-out), z-index 0s;
+}
+.lib-book:focus-visible {
+  transform: translate3d(0, -14px, 52px) rotateY(-38deg);
+}
+.lib-book:focus-visible .lib-spine {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+}
+.lib-slot:has(.lib-book:focus-visible)::after {
+  opacity: 0.5;
+  transform: translateX(34%) scaleX(2.4);
+}
+.lib-slot:has(.lib-book:focus-visible) + .lib-slot {
+  transform: translateX(12px);
+}
+@media (hover: none) {
+  .lib-slot:active .lib-book {
+    transform: translateY(-8px);
+    transition-duration: 140ms;
+  }
+}
+
+/* The book is open in the reader: it leaves the shelf towards the reader and comes back when closed. */
+.lib-slot[data-out] {
+  z-index: 6;
+  transition: transform 560ms var(--ease-out), z-index 0s;
+}
+.lib-slot[data-out] .lib-book {
+  visibility: hidden;
+  transform: translate3d(0, -36px, 180px) rotateY(-72deg);
+  transition: transform 520ms cubic-bezier(0.5, 0, 0.75, 0), visibility 0s linear 500ms;
+}
+.lib-slot[data-out]::after {
+  opacity: 0;
+}
+
+/* -------------------------------------------------------------- Decor */
+.lib-decor {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  height: var(--level);
+  margin-left: auto;
+  padding: 0 calc(6px * var(--s)) var(--front) calc(18px * var(--s));
+  pointer-events: none;
+  animation: lib-rise 900ms var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 50ms + 220ms);
+}
+.lib-decor::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 22%;
+  right: 4%;
+  bottom: calc(var(--front) - 4px);
+  height: 8px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(var(--lib-shadow) / 0.36), transparent);
+}
+.lib-decor-art {
+  display: block;
+  width: auto;
+  height: calc(var(--dh) * var(--s) * 1px);
+  overflow: visible;
+}
+
+/* -------------------------------------------------------------- Cover */
+/* Sized by its own box: the same cover is 150 px on the shelf and full size in the reader. */
+.lib-cover-art {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  container-type: size;
+  color: var(--foil);
+  background:
+    radial-gradient(130% 85% at 18% 0%, rgb(255 255 255 / 0.13), transparent 62%),
+    linear-gradient(165deg, var(--cloth-hi), var(--cloth) 42%, var(--cloth-lo));
+}
+.lib-cover-art::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-linear-gradient(0deg, rgb(255 255 255 / 0.035) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgb(0 0 0 / 0.04) 0 1px, transparent 1px 3px);
+  pointer-events: none;
+}
+/* The groove where the board bends at the spine. */
+.lib-cover-hinge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 5cqw;
+  width: 2.4cqw;
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.24), rgb(255 255 255 / 0.1) 60%, transparent);
+}
+.lib-cover-frame {
+  position: absolute;
+  inset: 8cqh 8cqw 7cqh 13cqw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 7cqw 5cqw 6cqw;
+  border: 1px solid var(--foil-line);
+  text-align: center;
+}
+.lib-cover-frame::before {
+  content: "";
+  position: absolute;
+  inset: 1.8cqw;
+  border: 1px solid var(--foil-line);
+  pointer-events: none;
+}
+.lib-cover-kicker {
+  font-family: var(--font-mono);
+  font-size: 4.8cqw;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--foil-soft);
+}
+.lib-cover-medal {
+  display: grid;
+  place-items: center;
+  width: 24cqw;
+  height: 24cqw;
+  margin-top: auto;
+  border: 1px solid var(--foil-line);
+  border-radius: 50%;
+  outline: 1px solid var(--foil-line);
+  outline-offset: 1.4cqw;
+  color: var(--foil-cap);
+}
+.lib-cover-medal svg {
+  width: 48%;
+  height: 48%;
+}
+.lib-cover-title {
+  max-width: 100%;
+  margin-top: 7cqw;
+  font-family: var(--font-display);
+  font-size: calc(var(--fit, 10) * 1cqw);
+  font-weight: 600;
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  color: var(--foil);
+}
+.lib-cover-sub {
+  margin-top: 3.4cqw;
+  font-size: 5.6cqw;
+  line-height: 1.32;
+  text-wrap: balance;
+  color: var(--foil-soft);
+}
+.lib-cover-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2cqw;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 4cqw;
+  font-family: var(--font-mono);
+  font-size: 4.4cqw;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--foil-soft);
+}
+/* A rubber stamp: «Скоро». */
+.lib-stamp {
+  padding: 1cqw 2.4cqw;
+  border: 1.5px solid currentColor;
+  border-radius: 1.4cqw;
+  font-weight: 600;
+  color: var(--foil);
+  transform: rotate(-7deg);
+}
+.lib-stamp[data-status="open"] {
+  transform: none;
+}
+
+/* --------------------------------------------------------------- Hint */
+.lib-hint {
+  display: none;
+  flex: none;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.lib-hint svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+@media (hover: hover) and (pointer: fine) {
+  .lib-hint-pointer {
+    display: inline-flex;
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  .lib-hint-touch {
+    display: inline-flex;
+  }
+}
+
+/* ------------------------------------------------------------- Reader */
+.lib-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  overflow: hidden;
+  background: rgb(6 8 14 / 0.56);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  opacity: 0;
+  transition: opacity 260ms ease 440ms;
+}
+.lib-modal[data-state="open"] {
+  opacity: 1;
+  transition: opacity 240ms ease;
+}
+
+/* Two pages side by side; --case is how far the hard cover stands out around the pages. */
+.lib-reader {
+  --pw: min(420px, calc((100vw - 5rem) / 2));
+  --ph: min(640px, calc(100dvh - 4rem));
+  --case: 7px;
+  position: relative;
+  width: calc(var(--pw) * 2);
+  height: var(--ph);
+  perspective: 2400px;
+  perspective-origin: 50% 40%;
+}
+.lib-reader-lift,
+.lib-reader-book {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+/* 1. The closed book rises into place… */
+.lib-reader-lift {
+  transform: translateY(28px) scale(0.93);
+  transition: transform 420ms cubic-bezier(0.4, 0, 0.7, 0.2) 360ms;
+}
+.lib-modal[data-state="open"] .lib-reader-lift {
+  transform: none;
+  transition: transform 560ms var(--ease-out);
+}
+/* 2. …moves from the middle of the screen to the middle of the spread as it opens… */
+.lib-reader-book {
+  transform: translateX(calc(var(--pw) * -0.5));
+  transition: transform 600ms cubic-bezier(0.55, 0, 0.35, 1);
+}
+.lib-modal[data-state="open"] .lib-reader-book {
+  transform: none;
+  transition: transform 1000ms cubic-bezier(0.55, 0.05, 0.25, 1) 220ms;
+}
+/* 3. …and the front board swings 180° around the spine. */
+.lib-reader-leaf {
+  position: absolute;
+  top: calc(var(--case) * -1);
+  bottom: calc(var(--case) * -1);
+  left: var(--pw);
+  width: calc(var(--pw) + var(--case));
+  transform-style: preserve-3d;
+  transform-origin: 0 50%;
+  transform: translateZ(1px) rotateY(0deg);
+  transition: transform 640ms cubic-bezier(0.45, 0, 0.3, 1);
+  pointer-events: none;
+}
+.lib-modal[data-state="open"] .lib-reader-leaf {
+  transform: translateZ(1px) rotateY(-180deg);
+  transition: transform 1080ms cubic-bezier(0.62, 0.02, 0.22, 1) 200ms;
+}
+
+/* The back board under the right page. */
+.lib-reader-board {
+  position: absolute;
+  top: calc(var(--case) * -1);
+  bottom: calc(var(--case) * -1);
+  left: var(--pw);
+  width: calc(var(--pw) + var(--case));
+  border-radius: 3px 9px 9px 3px;
+  background: linear-gradient(90deg, var(--cloth-lo), var(--cloth) 6%, var(--cloth) 80%, var(--cloth-hi));
+  box-shadow: 0 50px 80px -40px rgb(0 0 0 / 0.65), 0 18px 30px -18px rgb(0 0 0 / 0.5);
+  transform: translateZ(-1px);
+}
+
+.lib-reader-face {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+.lib-reader-front {
+  border-radius: 3px 9px 9px 3px;
+}
+.lib-reader-back {
+  border-radius: 9px 3px 3px 9px;
+  background: var(--cloth);
+  transform: rotateY(180deg);
+}
+
+/* The first page: the course itself. The page block shows on its outer edge, the binding curves into the gutter. */
+.lib-reader-page {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--pw);
+  width: var(--pw);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 1px 5px 5px 1px;
+  background: var(--lib-paper);
+  color: var(--lib-page-ink);
+  box-shadow: 1px 0 0 var(--lib-paper-line), 2px 0 0 var(--lib-paper), 3px 0 0 var(--lib-paper-line), 4px 0 0 var(--lib-paper), 5px 0 0 var(--lib-paper-line);
+}
+.lib-reader-page::before {
+  content: "";
+  position: absolute;
+  z-index: 3;
+  inset: 0 auto 0 0;
+  width: 40px;
+  background: linear-gradient(90deg, rgb(var(--lib-shadow) / 0.15), rgb(var(--lib-shadow) / 0.04) 45%, transparent);
+  pointer-events: none;
+}
+.dark .lib-reader-page::before {
+  background: linear-gradient(90deg, rgb(0 0 0 / 0.5), transparent);
+}
+
+.lib-page-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1rem 0 2.1rem;
+}
+.lib-page-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.5rem 1.9rem 1.4rem 2.1rem;
+  scrollbar-width: thin;
+}
+.lib-page-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.4rem, 1.05rem + 0.9vw, 1.85rem);
+  font-weight: 600;
+  line-height: 1.12;
+  letter-spacing: -0.026em;
+  text-wrap: balance;
+  color: var(--lib-page-ink);
+}
+.lib-page-sub {
+  margin-top: 0.5rem;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--lib-page-muted);
+}
+.lib-page-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin-top: 0.9rem;
+}
+.lib-page-text {
+  margin-top: 1.1rem;
+  font-size: 0.90625rem;
+  line-height: 1.7;
+  text-wrap: pretty;
+  color: var(--lib-page-ink);
+}
+.lib-page-toc-title {
+  margin-top: 1.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lib-page-muted);
+}
+.lib-toc {
+  margin: 0.55rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--lib-paper-line);
+}
+.lib-toc > li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--lib-paper-line);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.lib-toc-n {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--lib-page-muted);
+}
+.lib-page-foot {
+  flex: none;
+  padding: 0.9rem 1.9rem 1.2rem 2.1rem;
+  border-top: 1px solid var(--lib-paper-line);
+}
+.lib-page-soon {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--lib-page-muted);
+}
+
+/* The inside of the front board: endpaper with a navigator's dot grid and the library stamp. */
+.lib-endpaper {
+  position: absolute;
+  inset: var(--case) 0 var(--case) var(--case);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 2rem;
+  border-radius: 5px 1px 1px 5px;
+  background:
+    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--lib-stamp) 18%, transparent) 1px, transparent 1.6px) 0 0 / 14px 14px,
+    var(--lib-paper);
+  text-align: center;
+}
+.lib-endpaper::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 44px;
+  background: linear-gradient(270deg, rgb(var(--lib-shadow) / 0.15), transparent);
+}
+.dark .lib-endpaper::after {
+  background: linear-gradient(270deg, rgb(0 0 0 / 0.5), transparent);
+}
+.lib-exlibris {
+  width: 46%;
+  max-width: 172px;
+  height: auto;
+  margin-bottom: 1rem;
+  color: var(--lib-stamp);
+  opacity: 0.9;
+  transform: rotate(-6deg);
+}
+.lib-exlibris-text {
+  font-family: var(--font-mono);
+  font-size: 9.6px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.lib-endpaper-vol {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--lib-page-ink);
+}
+.lib-endpaper-shelf {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lib-page-muted);
+}
+
+/* A phone or a narrow window: one page; the cover swings away to the left and is gone. */
+@media (max-width: 859px) {
+  .lib-modal {
+    padding: 0.75rem;
+  }
+  .lib-reader {
+    --pw: min(460px, calc(100vw - 1.5rem - 10px));
+    --ph: min(680px, calc(100dvh - 1.5rem));
+    --case: 5px;
+    width: var(--pw);
+  }
+  .lib-reader-book,
+  .lib-modal[data-state="open"] .lib-reader-book {
+    transform: none;
+  }
+  .lib-reader-page,
+  .lib-reader-leaf {
+    left: 0;
+  }
+  .lib-reader-board {
+    left: calc(var(--case) * -1);
+    width: calc(var(--pw) + var(--case) * 2);
+    border-radius: 9px;
+  }
+  .lib-reader-back {
+    display: none;
+  }
+  .lib-page-head {
+    padding: 0.85rem 0.75rem 0 1.4rem;
+  }
+  .lib-page-body {
+    padding: 0.4rem 1.25rem 1.2rem 1.4rem;
+  }
+  .lib-page-foot {
+    padding: 0.8rem 1.25rem 1rem 1.4rem;
+  }
+}
+
+/* ------------------------------------------------------------- Motion */
+@keyframes lib-settle {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+}
+@keyframes lib-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+/* Reduced motion: no entrance and no turning — a hovered or focused book only lifts a little. */
+@media (prefers-reduced-motion: reduce) {
+  .lib-slot,
+  .lib-decor {
+    animation: none;
+  }
+  .lib-slot:hover .lib-book,
+  .lib-book:focus-visible {
+    transform: translateY(-8px);
+  }
+  .lib-slot:hover + .lib-slot,
+  .lib-slot:hover + .lib-slot + .lib-slot,
+  .lib-slot:has(.lib-book:focus-visible) + .lib-slot {
+    transform: none;
+  }
+  .lib-modal {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ------------------------------------------------------- Turning pages */
+/* The book leaves room under itself for the hint line. */
+.lib-reader {
+  --ph: min(640px, calc(100dvh - 6.5rem));
+}
+/* The left page of a spread lies on the endpaper. */
+.lib-reader-left {
+  left: 0;
+  border-radius: 5px 1px 1px 5px;
+  box-shadow: -1px 0 0 var(--lib-paper-line), -2px 0 0 var(--lib-paper), -3px 0 0 var(--lib-paper-line), -4px 0 0 var(--lib-paper), -5px 0 0 var(--lib-paper-line);
+  transform: translateZ(2px);
+}
+.lib-reader-left::before {
+  inset: 0 0 0 auto;
+  background: linear-gradient(270deg, rgb(var(--lib-shadow) / 0.15), rgb(var(--lib-shadow) / 0.04) 45%, transparent);
+}
+.dark .lib-reader-left::before {
+  background: linear-gradient(270deg, rgb(0 0 0 / 0.5), transparent);
+}
+.lib-reader-left .lib-page-head,
+.lib-flip-back .lib-page-head {
+  padding: 1rem 2.1rem 0 1.9rem;
+}
+.lib-reader-left .lib-page-body,
+.lib-flip-back .lib-page-body {
+  padding: 0.5rem 2.1rem 1.4rem 1.9rem;
+}
+.lib-reader-left .lib-page-foot,
+.lib-flip-back .lib-page-foot {
+  padding: 0.7rem 2.1rem 0.9rem 1.9rem;
+}
+
+/* The leaf that turns: the page being left on its front, the page being opened on its back. */
+.lib-flip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--pw);
+  width: var(--pw);
+  transform-style: preserve-3d;
+  transform-origin: 0 50%;
+  pointer-events: none;
+  animation: lib-flip-next 640ms cubic-bezier(0.45, 0, 0.3, 1) both;
+}
+.lib-flip[data-dir="prev"] {
+  animation-name: lib-flip-prev;
+}
+.lib-flip-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+  border-radius: 1px 5px 5px 1px;
+  background: var(--lib-paper);
+  color: var(--lib-page-ink);
+  box-shadow: 0 0 22px rgb(var(--lib-shadow) / 0.22);
+}
+.lib-flip-back {
+  border-radius: 5px 1px 1px 5px;
+  transform: rotateY(180deg);
+}
+@keyframes lib-flip-next {
+  from {
+    transform: translateZ(3px) rotateY(0deg);
+  }
+  to {
+    transform: translateZ(3px) rotateY(-180deg);
+  }
+}
+@keyframes lib-flip-prev {
+  from {
+    transform: translateZ(3px) rotateY(-180deg);
+  }
+  to {
+    transform: translateZ(3px) rotateY(0deg);
+  }
+}
+
+/* Page furniture */
+.lib-page-head-gap {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+}
+.lib-page-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.7rem 1.9rem 0.9rem 2.1rem;
+}
+.lib-page-num {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  color: var(--lib-page-muted);
+  white-space: nowrap;
+}
+.lib-page-foot .ar-btn[disabled] {
+  visibility: hidden;
+}
+.lib-page-h {
+  font-family: var(--font-display);
+  font-size: clamp(1.2rem, 1rem + 0.6vw, 1.5rem);
+  font-weight: 600;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+  color: var(--lib-page-ink);
+}
+.lib-page-kicker {
+  margin-bottom: 0.35rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--lib-stamp);
+}
+.lib-page-note {
+  margin-top: 0.6rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--lib-page-muted);
+}
+
+/* Contents: every line is a button that turns to its page. */
+.lib-toc-nav > li {
+  padding: 0;
+}
+.lib-toc-nav button {
+  display: flex;
+  align-items: baseline;
+  gap: 0.9rem;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.5rem 0.25rem;
+  text-align: left;
+  color: inherit;
+  border-radius: 6px;
+  transition: background-color 160ms ease;
+}
+.lib-toc-nav button:hover {
+  background: color-mix(in srgb, var(--lib-stamp) 9%, transparent);
+}
+.lib-toc-nav button:focus-visible {
+  outline: 2px solid var(--lib-stamp);
+  outline-offset: -2px;
+}
+
+.lib-facts,
+.lib-points,
+.lib-plan,
+.lib-sources {
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.lib-facts > li {
+  position: relative;
+  padding: 0.7rem 0 0.7rem 1.35rem;
+  border-bottom: 1px solid var(--lib-paper-line);
+  font-size: 0.90625rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.lib-facts > li::before {
+  content: "";
+  position: absolute;
+  left: 0.15rem;
+  top: 1.2rem;
+  width: 7px;
+  height: 7px;
+  border: 1.5px solid var(--lib-stamp);
+  transform: rotate(45deg);
+}
+.lib-mistakes > li::before {
+  width: 9px;
+  height: 1.5px;
+  top: 1.45rem;
+  border: 0;
+  background: var(--lib-page-muted);
+  transform: none;
+}
+.lib-points {
+  margin-top: 0.55rem;
+  border-top: 1px solid var(--lib-paper-line);
+}
+.lib-points > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.55rem 0;
+  border-bottom: 1px solid var(--lib-paper-line);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.lib-points svg {
+  flex: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  margin-top: 0.2rem;
+  color: var(--lib-stamp);
+}
+.lib-plan > li {
+  position: relative;
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.65rem 0 0.65rem 1rem;
+  border-left: 1.5px dashed var(--lib-paper-line);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.lib-plan > li::before {
+  content: "";
+  position: absolute;
+  left: -4.5px;
+  top: 0.95rem;
+  width: 7px;
+  height: 7px;
+  background: var(--lib-paper);
+  border: 1.5px solid var(--lib-stamp);
+  transform: rotate(45deg);
+}
+.lib-plan-when {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--lib-page-muted);
+}
+.lib-plan-add {
+  margin-top: 1.1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--lib-paper-line);
+}
+.lib-plan-done {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--lib-page-ink);
+}
+.lib-plan-done svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--lib-stamp);
+}
+.lib-sources > li {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--lib-paper-line);
+}
+.lib-sources a {
+  display: block;
+  min-width: 0;
+  color: inherit;
+  border-radius: 4px;
+}
+.lib-sources a:focus-visible {
+  outline: 2px solid var(--lib-stamp);
+  outline-offset: 2px;
+}
+.lib-source-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--lib-stamp);
+}
+.lib-sources a:hover .lib-source-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lib-source-name svg {
+  width: 0.85rem;
+  height: 0.85rem;
+}
+.lib-source-note {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  color: var(--lib-page-muted);
+}
+.lib-sources .ar-badge {
+  flex: none;
+}
+.lib-page-end {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--lib-page-muted);
+}
+.lib-page-end-mark {
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--lib-stamp);
+  opacity: 0.7;
+}
+
+/* The line under the book: how to turn the pages, or «continue from page N». */
+.lib-reader-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 1rem);
+  display: flex;
+  justify-content: center;
+  animation: lib-rise 320ms ease 900ms both;
+}
+.lib-reader-hint,
+.lib-reader-resume {
+  font-size: 0.8125rem;
+  color: rgb(238 240 245 / 0.78);
+}
+.lib-reader-resume {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border: 1px solid rgb(238 240 245 / 0.32);
+  border-radius: 999px;
+  color: #eef0f5;
+  transition: background-color 160ms ease;
+}
+.lib-reader-resume:hover {
+  background: rgb(238 240 245 / 0.12);
+}
+.lib-reader-resume:focus-visible {
+  outline: 2px solid #eef0f5;
+  outline-offset: 2px;
+}
+.lib-reader-resume svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+@media (max-width: 859px) {
+  .lib-reader {
+    --ph: min(680px, calc(100dvh - 5rem));
+  }
+  .lib-flip {
+    left: 0;
+  }
+  .lib-page-foot {
+    padding: 0.6rem 1.25rem 0.8rem 1.4rem;
+  }
+  .lib-reader-bar {
+    top: calc(100% + 0.6rem);
+  }
+}
+@media (max-width: 380px) {
+  .lib-foot-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lib-flip,
+  .lib-reader-bar {
+    animation: none;
+  }
+}

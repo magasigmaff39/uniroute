@@ -13,7 +13,7 @@ import type {
   University,
   UploadedDocument,
 } from '../types';
-import { estimateChance, normalizeGpa, parseAcceptanceRate } from '../../shared/logic/chance.js';
+import { estimateChance, needsLanguageCertificate, normalizeGpa, parseAcceptanceRate } from '../../shared/logic/chance.js';
 
 /** Which profile field belongs to which fact — editors use it to record who stated what. */
 export const FIELD_TO_FACT: Partial<Record<keyof ApplicantProfile, ProfileFact>> = {
@@ -46,10 +46,13 @@ export const FIELD_TO_FACT: Partial<Record<keyof ApplicantProfile, ProfileFact>>
   interests: 'interests',
   skills: 'skills',
   targetMajors: 'majors',
+  targetSpheres: 'majors',
+  targetProfessions: 'majors',
   targetRegions: 'regions',
   budgetTier: 'budget',
   targetUniversityIds: 'targetUniversities',
   universityPlans: 'targetUniversities',
+  customUniversities: 'targetUniversities',
   targetYear: 'targetYear',
   careerGoal: 'careerGoal',
   careerPlans: 'careerPlans',
@@ -362,9 +365,9 @@ export function analyzeUniversity(profile: ApplicantProfile, uni: University, ct
     (gpa4 >= uni.minGpa ? met : improve).push({ key: gpa4 >= uni.minGpa ? 'req.gpa.met' : 'req.gpa.improve', vars });
   }
 
-  // English — local schools and colleges select by their own tests
-  const localSchool = uni.region === 'kazakhstan' && (uni.category === 'school' || uni.category === 'college');
-  if (!localSchool && uni.minIelts) {
+  // English — only where a certificate is part of admission (not for local schools and colleges, nor for
+  // universities of Kazakhstan that admit by the ЕНТ)
+  if (uni.minIelts && needsLanguageCertificate(uni)) {
     if (!src.english) missing.push({ key: 'req.ielts.unknown', vars: { min: uni.minIelts } });
     else if (profile.hasIelts && profile.ieltsScore) {
       const vars = { value: `${approxMark('english')}${profile.ieltsScore}`, min: uni.minIelts };

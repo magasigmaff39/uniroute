@@ -1,6 +1,7 @@
 import React from 'react';
 import type { DeadlineStatus } from '../../types';
-import { ApiError } from '../../lib/api';
+import { currentLanguage, errorText } from '../../lib/errorText';
+import { formatKazakh, kazakhIntlWorks } from '../../lib/kazakhDate';
 
 type T = (key: string, vars?: Record<string, string | number>) => string;
 
@@ -36,7 +37,8 @@ export function daysText(t: T, n: number | null) {
   return n > 0 ? t('dl.days.left', { n }) : t('dl.days.ago', { n: -n });
 }
 
-export const describeApiError = (t: T, err: unknown) => (err instanceof ApiError ? (err.code === 'NETWORK' ? t('common.backendOffline') : err.message) : t('common.error'));
+/** An API error as a sentence in the interface language (see lib/errorText.ts). */
+export const describeApiError = (t: T, err: unknown) => errorText(err, t, currentLanguage());
 
 export const StatTile: React.FC<{ label: string; value: React.ReactNode; hint?: React.ReactNode; tone?: string }> = ({ label, value, hint, tone = 'text-slate-900 dark:text-white' }) => (
   <div className="ar-card px-4 py-3 min-w-0">
@@ -56,6 +58,9 @@ export const localeOf = (lang: string) => (lang === 'en' ? 'en-GB' : lang === 'k
 export function formatDate(iso: string | null | undefined, lang: string, opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }) {
   if (!iso) return '';
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
+  if (lang === 'kk' && !kazakhIntlWorks()) {
+    return formatKazakh(new Date(Date.UTC(y, m - 1, d)), { year: Boolean(opts.year), month: Boolean(opts.month), day: Boolean(opts.day), utc: true });
+  }
   try {
     return new Intl.DateTimeFormat(localeOf(lang), { ...opts, timeZone: 'UTC' }).format(new Date(Date.UTC(y, m - 1, d)));
   } catch {

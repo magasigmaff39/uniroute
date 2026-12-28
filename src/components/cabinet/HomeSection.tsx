@@ -1,6 +1,9 @@
+import { uniShort } from '../../utils/uniName';
 import React from 'react';
-import { ArrowRight, Check, Route, GraduationCap, HandCoins, Gauge, CalendarClock, ListChecks, PenLine, Briefcase, Trophy, Lock, ClipboardList, ChartLine, GitCompare, Plus, Filter, FileText, BadgeCheck, Languages, Plane, BookOpenCheck, FolderOpen, Newspaper, UsersRound, UserRound } from 'lucide-react';
+import { ArrowRight, Check, Route, GraduationCap, HandCoins, CalendarClock, ListChecks, PenLine, Briefcase, Trophy, Lock, ClipboardList, ChartLine, GitCompare, Plus, Filter, FileText, BadgeCheck, Languages, Plane, BookOpenCheck, FolderOpen, Newspaper, UsersRound, UserRound } from 'lucide-react';
 import type { AppSection, ApplicantProfile, DeadlineItem, DiagnosticResult, EssayDraft, NavTarget, StudyGoal, University, UserRole, UserTask } from '../../types';
+import { goalOf } from '../../../shared/logic/programs.js';
+import { estimateChance } from '../../../shared/logic/chance.js';
 import { GoalPicker } from '../goal/GoalPicker';
 import { goalConfig } from '../../utils/goals';
 import type { UserAccount } from '../../lib/auth';
@@ -57,7 +60,8 @@ const GoalHub: React.FC<{ goal: StudyGoal; onNavigate: (t: NavTarget) => void }>
     [BadgeCheck, 'tests'],
     [FileText, 'doc'],
   ];
-  const sections = [...config.menu.filter((s) => s !== 'home' && s !== 'news'), 'family' as AppSection];
+  // The same short list as the menu: the hub repeats where to go, not every section there is.
+  const sections = config.main.filter((s) => s !== 'home');
   return (
     <section className="ar-card p-5 sm:p-6 animate-fadeIn">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -138,11 +142,17 @@ const Widget: React.FC<{ icon: IconType; title: string; action: string; onAction
   </section>
 );
 
-/** «Главная»: the next step, the path, key numbers and a dashboard of dates, tasks, universities and tools. */
-export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, completeness, diagnostic, next, grants, universities, deadlines, tasks, portfolioCount, essay, favoriteOlympiads, onNavigate, onOpenEssay, onPickGoal, onRoleChange }) => {
+/**
+ * «Главная»: one next step, the four stops of the way, then the applicant's own list, dates and tasks. The chance
+ * map and the extra tools come last: the survey showed that a page opening with a radar, three counters and
+ * nine goals left people not knowing where to look.
+ */
+export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, completeness, next, universities, deadlines, tasks, portfolioCount, essay, favoriteOlympiads, onNavigate, onOpenEssay, onPickGoal, onRoleChange }) => {
   const { t } = useI18n();
   const testPassed = Boolean(profile.assessmentLevel);
-  const config = goalConfig(profile.studyGoal);
+  // The test already asks where the applicant is going (вуз, колледж, школа) — the goal is not asked twice.
+  const goal = profile.studyGoal || (testPassed ? (goalOf(profile) as StudyGoal) : undefined);
+  const config = goalConfig(goal);
 
   // Test → a complete profile → own universities → a preparation plan.
   const profileDone = completeness.missing.filter((f) => f !== 'documents' && f !== 'targetUniversities').length === 0;
@@ -155,12 +165,6 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, complet
   ];
   const currentIndex = path.findIndex((p) => !p.done);
   const doneSteps = path.filter((p) => p.done).length;
-
-  const stats: { icon: IconType; label: string; value: string; target: NavTarget }[] = [
-    { icon: Gauge, label: t('home.stat.readiness'), value: `${diagnostic.readiness.overall}%`, target: { section: 'analysis', sub: 'readiness' } },
-    { icon: GraduationCap, label: t('home.stat.universities'), value: String(profile.targetUniversityIds?.length || 0), target: { section: 'universities', sub: 'list' } },
-    { icon: HandCoins, label: t('home.stat.grants'), value: t('home.stat.grantsValue', { n: grants.withGrant, total: grants.total }), target: { section: 'grants' } },
-  ];
 
   const upcoming = sortDeadlines(deadlines.filter((d) => ['urgent', 'soon', 'upcoming'].includes(d.status)), 'date').slice(0, 4);
   const doneTasks = tasks.filter((x) => x.status === 'done').length;
@@ -249,13 +253,14 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, complet
         </button>
       </div>
 
-      {!profile.studyGoal && (
+      {!goal && (
         <section className="ar-card p-5 sm:p-6 animate-fadeIn">
           <GoalPicker value={undefined} onChange={onPickGoal} role={profile.userRole} onRoleChange={onRoleChange} />
         </section>
       )}
 
-      {profile.studyGoal && <GoalHub goal={profile.studyGoal} onNavigate={onNavigate} />}
+      {/* Goals without the applicant test have no «next step» of their own: the hub shows where to go */}
+      {goal && !config.usesTest && <GoalHub goal={goal} onNavigate={onNavigate} />}
 
       {!config.usesTest ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -326,8 +331,8 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, complet
           <section className="ar-card p-5 sm:p-6 animate-fadeIn">
             <div className="flex items-center justify-between gap-3 mb-5">
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">{t('home.path')}</h2>
-              <span className="flex items-center gap-3">
-                <span className="font-mono text-xs text-slate-500 dark:text-zinc-400 tabular-nums">
+              <span className="flex shrink-0 items-center gap-3">
+                <span className="font-mono text-xs text-slate-500 dark:text-zinc-400 tabular-nums whitespace-nowrap">
                   {doneSteps} / {path.length}
                 </span>
                 <button type="button" onClick={() => onNavigate({ section: 'route' })} className="ar-link text-[13px] min-h-8">
@@ -367,32 +372,41 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, complet
             </ol>
           </section>
 
-          {config.usesTest && (
-            <ProfileRadar
-              profile={profile}
-              labelIds={profile.targetUniversityIds || []}
-              actions={() => (
-                <button type="button" onClick={() => onNavigate({ section: 'universities', sub: 'pick' })} className="ar-btn ar-btn-secondary w-full">
-                  {t('radar.open')} <ArrowRight />
-                </button>
-              )}
-              className="animate-fadeIn"
-            />
-          )}
-
-          <section className="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-fadeIn">
-            {stats.map(({ icon: Icon, label, value, target }) => (
-              <button key={label} type="button" onClick={() => onNavigate(target)} className="ar-card p-5 text-left group">
-                <span className="flex items-start justify-between gap-3">
-                  <span className="text-[13px] font-medium text-slate-500 dark:text-zinc-400 leading-snug">{label}</span>
-                  <Icon className="w-[18px] h-[18px] text-slate-400 dark:text-zinc-500 shrink-0 group-hover:text-blue-600 dark:group-hover:text-blue-300 transition-colors" />
-                </span>
-                <span className="block font-display text-[28px] leading-none font-bold text-slate-950 dark:text-white tabular-nums mt-4">{value}</span>
-              </button>
-            ))}
-          </section>
-
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <Widget icon={GraduationCap} title={t('home.w.universities')} action={t('home.w.all')} onAction={() => onNavigate({ section: 'universities' })}>
+              {universities.length ? (
+                <>
+                  <ul className="space-y-2.5">
+                    {universities.slice(0, 4).map((u) => (
+                      <li key={u.id} className="flex items-center gap-3">
+                        <UniversityCrest uni={u} size={32} rounded="rounded-lg" />
+                        <span className="flex-1 min-w-0 text-sm font-medium text-slate-900 dark:text-white truncate">{uniShort(u)}</span>
+                        {u.dataLevel === 'world' ? (
+                          <span className="text-xs text-slate-500 dark:text-zinc-400 shrink-0 truncate max-w-[40%]">{u.city}</span>
+                        ) : (
+                          <span className="text-sm font-semibold tabular-nums text-slate-900 dark:text-white shrink-0" title={t('uni.chance')}>
+                            ~{estimateChance(profile, u).probability}%
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  {universities.length > 4 && <p className="text-xs text-slate-500 dark:text-zinc-400 mt-2.5">{t('home.w.more', { n: universities.length - 4 })}</p>}
+                  <div className="flex flex-wrap gap-2 mt-4">
+                    {universities.length >= 2 && (
+                      <button type="button" onClick={() => onNavigate({ section: 'universities', sub: 'compare' })} className="ar-btn ar-btn-secondary ar-btn-sm">
+                        <GitCompare className="w-3.5 h-3.5" /> {t('unis.toCompare', { n: universities.length })}
+                      </button>
+                    )}
+                    <button type="button" onClick={() => onNavigate({ section: 'universities', sub: 'pick' })} className="ar-btn ar-btn-quiet ar-btn-sm">
+                      <Plus className="w-3.5 h-3.5" /> {t('uni.add.title')}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <p className="text-sm text-slate-500 dark:text-zinc-400 leading-relaxed">{t('analysis.list.emptyText')}</p>
+              )}
+            </Widget>
             <Widget icon={CalendarClock} title={t('home.w.deadlines')} action={t('home.w.all')} onAction={() => onNavigate({ section: 'deadlines' })}>
               {upcoming.length ? (
                 <ul className="space-y-3.5">
@@ -412,7 +426,7 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, complet
                           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 dark:text-zinc-400 mt-1">
                             <StatusBadge status={d.status} t={t} />
                             <span>
-                              {uni ? `${uni.shortName} · ` : ''}
+                              {uni ? `${uniShort(uni)} · ` : ''}
                               {daysText(t, d.daysLeft)}
                             </span>
                           </p>
@@ -449,36 +463,6 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, complet
               )}
             </Widget>
 
-            <Widget icon={GraduationCap} title={t('home.w.universities')} action={t('home.w.all')} onAction={() => onNavigate({ section: 'universities' })}>
-              {universities.length ? (
-                <>
-                  <ul className="space-y-2.5">
-                    {universities.slice(0, 4).map((u) => (
-                      <li key={u.id} className="flex items-center gap-3">
-                        <UniversityCrest uni={u} size={32} rounded="rounded-lg" />
-                        <span className="flex-1 min-w-0 text-sm font-medium text-slate-900 dark:text-white truncate">{u.shortName}</span>
-                        <span className="text-xs text-slate-500 dark:text-zinc-400 shrink-0">
-                          {u.flag} {u.city}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                  {universities.length > 4 && <p className="text-xs text-slate-500 dark:text-zinc-400 mt-2.5">{t('home.w.more', { n: universities.length - 4 })}</p>}
-                  <div className="flex flex-wrap gap-2 mt-4">
-                    {universities.length >= 2 && (
-                      <button type="button" onClick={() => onNavigate({ section: 'universities', sub: 'compare' })} className="ar-btn ar-btn-secondary ar-btn-sm">
-                        <GitCompare className="w-3.5 h-3.5" /> {t('unis.toCompare', { n: universities.length })}
-                      </button>
-                    )}
-                    <button type="button" onClick={() => onNavigate({ section: 'universities', sub: 'pick' })} className="ar-btn ar-btn-quiet ar-btn-sm">
-                      <Plus className="w-3.5 h-3.5" /> {t('uni.add.title')}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <p className="text-sm text-slate-500 dark:text-zinc-400 leading-relaxed">{t('analysis.list.emptyText')}</p>
-              )}
-            </Widget>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -496,6 +480,18 @@ export const HomeSection: React.FC<HomeSectionProps> = ({ user, profile, complet
               </button>
             ))}
           </div>
+
+          {/* The chance map: the whole base at a glance — for those who want the picture, after the essentials */}
+          <ProfileRadar
+            profile={profile}
+            labelIds={profile.targetUniversityIds || []}
+            actions={() => (
+              <button type="button" onClick={() => onNavigate({ section: 'universities', sub: 'pick' })} className="ar-btn ar-btn-secondary w-full">
+                {t('radar.open')} <ArrowRight />
+              </button>
+            )}
+            className="animate-fadeIn"
+          />
         </>
       )}
     </div>

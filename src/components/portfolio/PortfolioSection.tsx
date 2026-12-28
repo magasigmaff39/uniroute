@@ -1,3 +1,4 @@
+import { uniShort, uniName } from '../../utils/uniName';
 import React, { useMemo, useState } from 'react';
 import { Briefcase, CheckCircle2, AlertTriangle, HelpCircle, Plus, MessageSquareText, Loader2, Info, ListPlus, Star, ArrowRight, Target, Lightbulb, FileText, Trophy } from 'lucide-react';
 import type { ApplicantProfile, NavTarget, PortfolioFeedback, PortfolioItem, PortfolioItemInput, PortfolioItemType, University, UploadedDocument } from '../../types';
@@ -98,7 +99,7 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({ profile, eff
   const matches = useMemo(() => targets.map((u) => ({ uni: u, m: matchPortfolio(effectiveProfile, items, documents, u) })), [targets, effectiveProfile, items, documents]);
   const relevant = useMemo(() => rankRelevantItems(effectiveProfile, items, targets), [effectiveProfile, items, targets]);
   const areas = useMemo(() => developmentAreas(matches.map((x) => x.m), items), [matches, items]);
-  const nameOf = (id: string) => universities.find((u) => u.id === id)?.shortName || id;
+  const nameOf = (id: string) => uniShort(universities.find((u) => u.id === id)) || id;
 
   const checkLabel = (c: PortfolioCheck) => {
     if (c.group === 'portfolio') return t(`pc.signal.${c.signal}`);
@@ -217,8 +218,8 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({ profile, eff
                       <div className="flex items-center gap-3">
                         <UniversityCrest uni={uni} size={40} rounded="rounded-xl" />
                         <div className="flex-1 min-w-0">
-                          <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">{uni.shortName}</h3>
-                          <p className="text-xs text-slate-500 dark:text-zinc-400 truncate">{uni.name}</p>
+                          <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">{uniShort(uni)}</h3>
+                          <p className="text-xs text-slate-500 dark:text-zinc-400 truncate">{uniName(uni)}</p>
                         </div>
                         <div className="text-right shrink-0">
                           <p className="text-lg font-semibold tabular-nums text-slate-900 dark:text-white leading-tight">{m.coverage === null ? '—' : `${m.coverage}%`}</p>
@@ -337,7 +338,7 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({ profile, eff
                 <span className="text-xs text-slate-500 dark:text-zinc-400">{t('pfb.for')}:</span>
                 {targets.map((u) => (
                   <span key={u.id} className="inline-flex items-center gap-1.5 pl-1 pr-2 py-1 rounded-lg border border-[var(--line)] bg-[var(--surface-subtle)] text-xs font-semibold text-slate-700 dark:text-zinc-200">
-                    <UniversityCrest uni={u} size={16} rounded="rounded" /> {u.shortName}
+                    <UniversityCrest uni={u} size={16} rounded="rounded" /> {uniShort(u)}
                   </span>
                 ))}
               </div>
@@ -373,7 +374,7 @@ export const PortfolioSection: React.FC<PortfolioSectionProps> = ({ profile, eff
                         {uni && <UniversityCrest uni={uni} size={32} rounded="rounded-lg" />}
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-semibold text-slate-900 dark:text-white">{uni?.shortName || p.id}</p>
+                            <p className="text-sm font-semibold text-slate-900 dark:text-white">{uniShort(uni) || p.id}</p>
                             <span className={`ar-badge ${ALIGN_TONE[p.alignment]}`}>{t(`pfb.align.${p.alignment}`)}</span>
                           </div>
                           <p className="text-xs text-slate-600 dark:text-zinc-400 mt-1 leading-relaxed">{p.comment}</p>

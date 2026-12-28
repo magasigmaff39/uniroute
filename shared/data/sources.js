@@ -15,6 +15,10 @@ export const OFFICIAL_SOURCES = [
   { id: 'bolashak', country: 'Казахстан', region: 'kazakhstan', kind: 'scholarship', name: 'Стипендия «Болашак»', url: 'https://bolashak.gov.kz/', what: 'Государственная стипендия на обучение за рубежом: условия, список вузов, сроки' },
   { id: 'nobd', country: 'Казахстан', region: 'kazakhstan', kind: 'registry', name: 'НОБД — Национальная образовательная база данных', url: 'https://nobd.edu.kz/', what: 'Сведения о школах и организациях образования' },
   { id: 'fincenter', country: 'Казахстан', region: 'kazakhstan', kind: 'portal', name: 'Финансовый центр', url: 'https://fincenter.kz/', what: 'Образовательные гранты и подушевое финансирование частных школ' },
+  { id: 'bilemtihan', country: 'Казахстан', region: 'kazakhstan', kind: 'exam', name: 'Bilemtihan — приём в лицеи «Білім-инновация»', url: 'https://bilemtihan.kz/', what: 'Регистрация на вступительный экзамен в лицеи «Білім-инновация» (БИЛ): сроки и правила текущего года' },
+  { id: 'nis_admission', country: 'Казахстан', region: 'kazakhstan', kind: 'exam', name: 'Назарбаев Интеллектуальные школы', url: 'https://www.nis.edu.kz/', what: 'Конкурсный отбор в 7 класс и на вакантные места: даты, формат теста, грант «Өркен»' },
+  { id: 'daryn', country: 'Казахстан', region: 'kazakhstan', kind: 'portal', name: 'РНПЦ «Дарын»', url: 'https://daryn.kz/', what: 'Республиканские олимпиады и конкурсы научных проектов: положения, графики, результаты' },
+  { id: 'uwc_kz', country: 'Казахстан', region: 'kazakhstan', kind: 'scholarship', name: 'UWC Kazakhstan', url: 'https://kz.uwc.org/', what: 'Национальный комитет United World Colleges: отбор и стипендии на два года IB за рубежом' },
   { id: 'mektep_pro', country: 'Казахстан', region: 'kazakhstan', kind: 'aggregator', name: 'Mektep.pro', url: 'https://kz.mektep.pro/', what: 'Каталог частных школ Алматы и Астаны' },
   // США и Канада
   { id: 'college_navigator', country: 'США', region: 'usa_canada', kind: 'registry', name: 'College Navigator (NCES)', url: 'https://nces.ed.gov/collegenavigator/', what: 'Официальная база Минобразования США: аккредитованные вузы, стоимость, доля зачисленных' },

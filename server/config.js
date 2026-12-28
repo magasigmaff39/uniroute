@@ -68,6 +68,25 @@ export const config = {
   /** Sessions: opaque bearer tokens; only their SHA-256 hash is stored. */
   sessionTtlDays: num(env.SESSION_TTL_DAYS, 30),
 
+  /** Accounts that see the admin panel — comma-separated e-mails; the address must be verified (OTP or Google). */
+  adminEmails: list(env.ADMIN_EMAILS).map((e) => e.toLowerCase()),
+
+  /** AI budget per day. Guests are counted per IP. Admins can set personal limits for an account. */
+  aiQuota: {
+    userDailyTokens: num(env.AI_DAILY_TOKENS_USER, 400_000),
+    userDailyRequests: num(env.AI_DAILY_REQUESTS_USER, 250),
+    guestDailyTokens: num(env.AI_DAILY_TOKENS_GUEST, 60_000),
+    guestDailyRequests: num(env.AI_DAILY_REQUESTS_GUEST, 40),
+  },
+
+  /** How long the logs are kept (days). */
+  retention: {
+    aiUsageDays: num(env.RETENTION_AI_USAGE_DAYS, 90),
+    securityLogDays: num(env.RETENTION_SECURITY_LOG_DAYS, 180),
+    metricsDays: num(env.RETENTION_METRICS_DAYS, 90),
+    errorLogDays: num(env.RETENTION_ERROR_LOG_DAYS, 30),
+  },
+
   /** OTP / email. Registration works without a code by default; set OTP_REQUIRED=true to enforce verification. */
   otp: {
     required: bool(env.OTP_REQUIRED, false),

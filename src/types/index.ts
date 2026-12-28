@@ -75,7 +75,7 @@ export interface ApplicantProfile {
   city?: string;
   grade: EducationGrade;
   age: number;
-  schoolType: 'nis' | 'bil' | 'rfms' | 'gymnasium' | 'standard' | 'international';
+  schoolType: 'nis' | 'bil' | 'rfms' | 'gymnasium' | 'standard' | 'international' | 'private' | 'college' | 'university';
   schoolName?: string;
   gpa: number; // Scale 1.0 - 4.0 or 2.0 - 5.0
   gpaScale: '4.0' | '5.0';
@@ -107,7 +107,15 @@ export interface ApplicantProfile {
   /** Programme and intake chosen for a university on the applicant's list */
   universityPlans?: Record<string, { program?: string; year?: string }>;
   targetTrack?: TargetTrack;
+  /**
+   * The broad majors the matching engine works with. Since the professions catalogue (shared/data/professions.js)
+   * they are derived from targetSpheres and targetProfessions; profiles filled earlier keep their own list.
+   */
   targetMajors: IntendedMajor[];
+  /** Chosen spheres («Медицина и здоровье», «Право»…) — ids of SPHERES */
+  targetSpheres?: string[];
+  /** Chosen professions («Фармацевт», «Психолог»…) — ids of PROFESSIONS */
+  targetProfessions?: string[];
   targetRegions: TargetRegion[];
   budgetTier: BudgetTier;
   /** Year of entry, e.g. '2027' (see utils/years for the choice offered) */
@@ -204,7 +212,9 @@ export type AppSection =
   | 'languages'
   | 'programs'
   | 'graduate'
-  | 'family';
+  | 'family'
+  /** Admin panel: in the menu only for role 'admin'; the server checks the role on every call */
+  | 'admin';
 
 /** Blocks of the single profile. */
 export type ProfileBlockId =
@@ -309,6 +319,14 @@ export interface University {
   name: string;
   nativeName: string;
   shortName: string;
+  /** Full name in Russian (shared/data/universities/names.js) — what the Russian interface shows */
+  ruName?: string;
+  /** Everyday short name in Russian («КазНУ им. аль-Фараби», «НИШ») */
+  ruShort?: string;
+  /** Other abbreviations, former names and spellings — for the search only */
+  aliases?: string[];
+  /** Added by the applicant by hand (not from the base and not from the world list) */
+  manual?: boolean;
   city: string;
   country: string;
   flag: string;
@@ -363,6 +381,8 @@ export interface University {
   advantages: string[];
   cautions: string[];
   isDemoVerified: boolean;
+  /** The record lists the specialities the college itself names: it is matched by them, never by the broad major alone. */
+  narrowProfile?: boolean;
 
   /**
    * How deep the record is: `full` — the whole knowledge base (campus, environment, insights); `basic` — official
@@ -390,6 +410,10 @@ export interface WorldUniversity {
   web: string;
   /** Id of the same university in the UniRoute knowledge base, when the official domains match */
   inBase?: string | null;
+  /** What it is — set when the applicant added the institution by hand (the world list holds universities only) */
+  category?: 'university' | 'college' | 'school';
+  /** Added by hand: UniRoute knows only what the applicant typed */
+  manual?: boolean;
 }
 
 export interface RoadmapSubtask {
@@ -598,6 +622,23 @@ export interface RouteChange {
   at: string;
 }
 
+/** Stages of «Мой путь» (the same ids as StageId in utils/route.ts). */
+export type RouteStageId = 'decide' | 'exams' | 'list' | 'documents' | 'apply' | 'results' | 'after';
+
+/** A step of the applicant's own plan: written by hand, proposed by the route or taken from a book of the library. */
+export interface RouteCustomStep {
+  id: string;
+  stage: RouteStageId;
+  title: string;
+  /** YYYY-MM-DD, optional */
+  date?: string;
+  done: boolean;
+  /** Who put the step into the plan */
+  source: 'own' | 'auto' | 'book';
+  /** Stable key of a proposed step (so it is not proposed twice) or the id of the book */
+  ref?: string;
+}
+
 export interface RouteState {
   /** Chosen next step; undefined — the route shows its recommendation and asks to confirm it */
   step?: RouteStep;
@@ -613,6 +654,8 @@ export interface RouteState {
   notes?: Record<string, string>;
   /** Practice tests taken: test id (shared/data/practiceTests.js) → attempts, newest first */
   practice?: Record<string, PracticeAttempt[]>;
+  /** The applicant's own plan: steps added by hand, accepted from the route's proposal or from a book */
+  customSteps?: RouteCustomStep[];
 }
 
 /** One attempt at an official practice test, logged by the applicant. */
@@ -887,7 +930,7 @@ export interface PortfolioEvaluation {
 // Olympiads
 // ---------------------------------------------------------------------------
 
-export type OlympiadCategory = 'olympiad' | 'science_project' | 'hackathon' | 'robotics' | 'essay' | 'debate' | 'business' | 'program' | 'university';
+export type OlympiadCategory = 'olympiad' | 'science_project' | 'hackathon' | 'robotics' | 'essay' | 'debate' | 'business' | 'program' | 'university' | 'creative' | 'skills';
 
 export interface Olympiad {
   id: string;
@@ -915,16 +958,47 @@ export interface Olympiad {
   description: string;
   tips: string;
   pathwayTo?: string[];
+  /** How people also call it when they search: «векс», «лего». */
+  aliases?: string[];
+  /** How a pupil from Kazakhstan gets in when the competition is not Kazakhstani. */
+  fromKazakhstan?: { how: 'national' | 'direct' | 'abroad'; note: string };
+  /** How one gets in where the kind of the record does not tell: anyone signs up, or only the national team. */
+  entry?: 'open' | 'team';
+  /** Who alone may enter when it is not every pupil of the class: «Только для девушек», «Только для учеников сельских школ». */
+  onlyFor?: string;
+  /** Only for students of colleges (championships of professional skills). */
+  audience?: 'college';
   /** Present in recommendation responses */
   fit?: number;
   reasons?: string[];
   nextActiveInMonths?: number;
+  /** On the theme asked for (when the recommendations were asked with one) */
+  onTopic?: boolean;
 }
+
+/**
+ * What the pupil asks the «Совет ИИ» helper: themes (catalogue subjects), the class the advice is for, their
+ * experience and a wish in their own words. Everything is optional — the rest comes from the profile.
+ */
+export interface OlympiadAsk {
+  focus?: string[];
+  grade?: number | 'college' | null;
+  level?: ApplicantProfile['olympiadLevel'] | null;
+  note?: string;
+}
+
+/** Where a competition stands on the pupil's way: enter now, the next level, a goal for a year or two. */
+export type OlympiadStage = 'start' | 'next' | 'goal';
 
 export interface OlympiadAdvice {
   recommendations: { id: string; fit: number; reasons: string[]; nextActiveInMonths: number }[];
+  /** One sentence: what to start with. */
+  headline?: string;
   summary: string;
-  picks: { id: string; name: string; url: string; why: string; whenToRegister: string; prepPlan: string; targetResult: string }[];
+  /** `fromRules` — a pick the platform added to a short list of the model: its text comes from the catalogue. */
+  picks: { id: string; name: string; url: string; stage?: OlympiadStage; why: string; whenToRegister: string; prepPlan: string; targetResult: string; fromRules?: boolean }[];
+  /** 3–4 steps for the nearest month. */
+  firstSteps?: string[];
   yearPlan: string;
   warnings: string[];
   model: string;

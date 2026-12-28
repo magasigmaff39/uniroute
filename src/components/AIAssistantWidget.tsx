@@ -1,8 +1,10 @@
+import { uniShort } from '../utils/uniName';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Bot, X, Send, User, MessageSquareText, ScanSearch, Loader2, Trash2, ExternalLink, ListPlus, AlertTriangle, Square, ThumbsUp, ThumbsDown, ShieldCheck, Copy, Mic, MicOff } from 'lucide-react';
 import { goalOf } from '../../shared/logic/programs.js';
 import type { ApplicantProfile, ChatMessage, TaskCategory } from '../types';
 import { aiApi, tasksApi, feedbackApi, chatStream, ApiError, type ApplicantAnalysis, type EssayReview } from '../lib/api';
+import { errorText } from '../lib/errorText';
 import { useI18n } from '../i18n/I18nContext';
 import { useToast } from '../context/ToastContext';
 import { UNIVERSITY_DATABASE } from '../data/universities';
@@ -28,6 +30,8 @@ interface UiMessage extends ChatMessage {
 }
 
 const STARTERS = 3;
+// Pupils and students are also offered the question the competitions helper answers.
+const COMPETITION_GOALS = new Set(['school', 'college', 'bachelor']);
 
 export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({ profile, isAuthenticated }) => {
   const { t, lang } = useI18n();
@@ -39,6 +43,8 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({ profile, i
   const [isTyping, setIsTyping] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  /** The server's warning about misuse-like use (stays until closed; a slowdown follows only if it continues) */
+  const [notice, setNotice] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
   const [aiConfigured, setAiConfigured] = useState<boolean | null>(null);
   const [historyLoaded, setHistoryLoaded] = useState(false);
@@ -63,6 +69,7 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({ profile, i
   const greeting: UiMessage = { role: 'assistant', content: '', greeting: true };
   const goal = goalOf(profile);
   const starters = Array.from({ length: STARTERS }, (_, i) => t(`ai.starter.${goal}.${i + 1}`));
+  if (COMPETITION_GOALS.has(goal)) starters.push(t('ai.starter.competitions'));
 
   // Voice input (needs the transcription model on the server).
   const [voiceReady, setVoiceReady] = useState(false);
@@ -103,11 +110,8 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({ profile, i
   }, [isAuthenticated]);
 
   const describeError = useCallback(
-    (err: unknown) => {
-      if (err instanceof ApiError) return err.code === 'NETWORK' ? t('common.backendOffline') : err.message;
-      return err instanceof Error ? err.message : t('common.error');
-    },
-    [t],
+    (err: unknown) => errorText(err, t, lang),
+    [t, lang],
   );
 
   const sendMessage = async (userMessage: string) => {
@@ -154,8 +158,11 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({ profile, i
             case 'suggestions':
               setSuggestions(ev.items);
               break;
+            case 'notice':
+              setNotice(true);
+              break;
             case 'error':
-              patchLast((m) => ({ ...m, streaming: false, content: m.content || `⚠️ ${ev.message}` }));
+              patchLast((m) => ({ ...m, streaming: false, content: m.content || `⚠️ ${describeError(new ApiError(0, ev.message, ev.code || 'ERROR'))}` }));
               break;
           }
         },
@@ -445,7 +452,7 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({ profile, i
                               (u.links?.admissions && u.links.admissions === s) ||
                               s.toLowerCase().includes(u.id.toLowerCase()),
                           );
-                          const label = uni ? uni.shortName || uni.name : s.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
+                          const label = uni ? uniShort(uni) : s.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
                           return (
                             <a
                               key={s}
@@ -468,6 +475,15 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({ profile, i
             </div>
 
             <div className="shrink-0 p-3 bg-[var(--surface-raised)] border-t border-[var(--line)] space-y-2">
+              {notice && (
+                <div role="status" className="ar-notice text-xs flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-px text-amber-600 dark:text-amber-300" aria-hidden />
+                  <span className="flex-1 leading-relaxed">{t('ai.notice.warning')}</span>
+                  <button type="button" onClick={() => setNotice(false)} aria-label={t('common.close')} title={t('common.close')} className="ar-btn ar-btn-icon !w-6 !h-6 !min-h-0 -m-0.5 shrink-0">
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
               {!isTyping && (suggestions.length > 0 || messages.filter((m) => !m.greeting).length === 0) && (
                 <div className="flex flex-wrap gap-1.5">
                   {(suggestions.length ? suggestions : starters).map((sug) => (
@@ -653,7 +669,7 @@ export const AIAssistantWidget: React.FC<AIAssistantWidgetProps> = ({ profile, i
             <select value={essayUni} onChange={(e) => setEssayUni(e.target.value)} aria-label={t('ai.essay.university')} className="ar-input">
               <option value="">{t('ai.essay.university')}</option>
               {UNIVERSITY_DATABASE.filter((u) => (u.category || 'university') === 'university').map((u) => (
-                <option key={u.id} value={u.id}>{u.shortName} — {u.country}</option>
+                <option key={u.id} value={u.id}>{uniShort(u)} — {u.country}</option>
               ))}
             </select>
             <textarea

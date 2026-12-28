@@ -199,6 +199,8 @@
     --brand-hover: #1f3574;
     --brand-press: #192b5f;
     --brand-grad: linear-gradient(180deg, #2e4a9c 0%, #22397c 100%);
+    /* Graduation cap of the logo mark. */
+    --brand-cap: #5068c8;
     /* The primary action: ink on paper. */
     --btn-bg: #0f1524;
     --btn-bg-hover: #222a3d;
@@ -237,6 +239,7 @@
     --brand-hover: #5a76d0;
     --brand-press: #3f5ab3;
     --brand-grad: linear-gradient(180deg, #5470cc 0%, #3e58ad 100%);
+    --brand-cap: #9cb0ee;
     /* The primary action: ivory on the night sky. */
     --btn-bg: #eef0f5;
     --btn-bg-hover: #ffffff;
@@ -825,10 +828,10 @@
   .ar-chip:active:not(:disabled) {
     transform: scale(0.97);
   }
-  .ar-chip[aria-pressed="true"],
-  .ar-chip[aria-checked="true"],
-  .ar-chip[aria-selected="true"],
-  .ar-chip[data-on="true"] {
+  /* The hover rule is repeated for the chosen pill: alone it outweighs this one and paints the label in the colour of
+     the fill — the answer just pressed turned blank until the pointer left (on a phone, until the next tap). */
+  .ar-chip:is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-on="true"]),
+  .ar-chip:is([aria-pressed="true"], [aria-checked="true"], [aria-selected="true"], [data-on="true"]):hover:not(:disabled) {
     background: var(--btn-bg);
     border-color: var(--btn-bg);
     color: var(--btn-ink);

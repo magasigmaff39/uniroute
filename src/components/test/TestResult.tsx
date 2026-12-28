@@ -1,4 +1,5 @@
 // Result of the applicant test: the applicant's chart with the route, readiness, three realistic universities, the AI verdict and what to do next.
+import { uniShort } from '../../utils/uniName';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ArrowRight, RotateCcw, LayoutDashboard, AlertCircle, ShieldCheck, Loader2, GraduationCap, CalendarClock, Briefcase, CheckCircle2, UserPlus } from 'lucide-react';
 import type { ApplicantProfile, DiagnosticResult, NavTarget } from '../../types';
@@ -168,7 +169,7 @@ export const TestResult: React.FC<TestResultProps> = ({ currentUser, profile, di
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-[15px] font-semibold text-slate-900 dark:text-white truncate">{uni.shortName}</p>
+                      <p className="text-[15px] font-semibold text-slate-900 dark:text-white truncate">{uniShort(uni)}</p>
                       <p className="text-xs text-slate-500 dark:text-zinc-400 truncate mt-0.5">
                         {uni.flag} {uni.city}, {uni.country}
                       </p>

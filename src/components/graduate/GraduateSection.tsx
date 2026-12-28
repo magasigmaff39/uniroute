@@ -1,3 +1,4 @@
+import { uniShort } from '../../utils/uniName';
 import React, { useMemo, useState } from 'react';
 import { ExternalLink, Star, CheckCircle2, AlertTriangle, Plus, Trash2, Search, FlaskConical, BookOpenCheck } from 'lucide-react';
 import type { ApplicantProfile, IntendedMajor, TargetRegion } from '../../types';
@@ -146,7 +147,7 @@ export const GraduateSection: React.FC<GraduateSectionProps> = ({ profile, plann
                       </div>
                       <h3 className="text-[15px] font-semibold text-slate-900 dark:text-white leading-snug">{tx(g.name)}</h3>
                       <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                        {uni ? `${uni.shortName} · ` : ''}
+                        {uni ? `${uniShort(uni)} · ` : ''}
                         {tx(g.country)} · {t('grad.years', { n: g.years })}
                       </p>
                     </div>

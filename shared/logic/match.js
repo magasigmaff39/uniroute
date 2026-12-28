@@ -1,15 +1,37 @@
 // University fit and automatic target selection from the applicant's preferences (majors, regions,
 // budget, scores, olympiads, climate / diet / safety). Shared by the React engine and the backend so
 // "the AI picked these universities" means the same list everywhere.
-import { estimateChance, normalizeGpa, parseAcceptanceRate } from './chance.js';
+import { estimateChance, needsLanguageCertificate, normalizeGpa, parseAcceptanceRate } from './chance.js';
+import { directionLevel, spheresOfMajors } from '../data/professions.js';
 
-/** 45..98 — how well one university matches the applicant's preferences and numbers. */
+/**
+ * 40..98 — how well one university matches the applicant's preferences and numbers. The raw sum of the factors
+ * runs from about 40 (nothing fits) to about 170 (everything does); it is mapped onto the scale evenly, so the
+ * number tells institutions apart instead of showing the ceiling for every good match.
+ */
 export function scoreUniversityFit(profile, uni) {
-  return Math.min(98, Math.max(45, rawFit(profile, uni)));
+  const raw = rawFit(profile, uni);
+  return Math.round(Math.min(98, Math.max(40, 40 + (raw - 40) * (58 / 125))));
+}
+
+/**
+ * How well the institution covers what the applicant wants to study: 2 — it names the profession or the sphere
+ * among its main programmes, 1 — only the broad major matches, 0 — nothing does (see directionLevel).
+ */
+export function directionFit(profile, uni) {
+  // A profile filled before the professions catalogue holds only the broad majors: it is matched by the spheres
+  // those majors stand for — the same ones the cabinet shows as the applicant's direction.
+  const spheres = profile.targetSpheres || spheresOfMajors(profile.targetMajors);
+  return directionLevel({ spheres, professions: profile.targetProfessions, majors: profile.targetMajors }, uni);
+}
+
+/** Whether the institution teaches what the applicant wants to study (a school teaches everything). */
+export function teachesDirection(profile, uni) {
+  return directionFit(profile, uni) > 0;
 }
 
 /** Uncapped fit used for ranking, so strong matches do not tie at the display ceiling. */
-function rawFit(profile, uni) {
+export function rawFit(profile, uni) {
   const normGpa = normalizeGpa(Number(profile.gpa) || 0, profile.gpaScale || '4.0');
   const userIelts = profile.hasIelts ? Number(profile.ieltsScore) || 6.0 : 5.5;
   const userSat = profile.hasSat ? Number(profile.satScore) || 1200 : 0;
@@ -25,7 +47,14 @@ function rawFit(profile, uni) {
   if (uni.category === 'school' && (profile.grade === 'grade_7' || profile.grade === 'grade_8')) score += 15;
   if (uni.category === 'college' && profile.grade === 'grade_9') score += 15;
 
-  if ((uni.supportedMajors || []).some((m) => majors.includes(m))) score += 15;
+  // The direction weighs more than any threshold: a future doctor needs a medical school, however well the
+  // numbers fit an IT university.
+  if (uni.category !== 'school' && majors.length) {
+    const level = directionFit(profile, uni);
+    // A college teaches a short list of specialities: when neither they nor its broad fields match, it is a clear
+    // miss, not a near one (a university keeps the mild penalty — its record names only the main programmes).
+    score += level === 0 && uni.category === 'college' ? -40 : [-10, 8, 18][level];
+  }
   if (regions.includes(uni.region)) score += 10;
 
   const gpaDiff = normGpa - uni.minGpa;
@@ -33,8 +62,10 @@ function rawFit(profile, uni) {
   else if (gpaDiff >= 0) score += 5;
   else score -= 15;
 
+  // The language certificate counts only where it is part of admission (see needsLanguageCertificate).
   const ieltsDiff = userIelts - uni.minIelts;
-  if (ieltsDiff >= 0.5) score += 8;
+  if (!needsLanguageCertificate(uni)) score += profile.hasIelts ? 6 : 4;
+  else if (ieltsDiff >= 0.5) score += 8;
   else if (ieltsDiff >= 0) score += 4;
   else score -= 12;
 
@@ -84,8 +115,7 @@ function rawFit(profile, uni) {
 /** Human-readable reasons (Russian; the UI translates dynamic strings) for why a university was picked. */
 export function fitReasons(profile, uni) {
   const reasons = [];
-  const majors = profile.targetMajors || [];
-  if ((uni.supportedMajors || []).some((m) => majors.includes(m))) reasons.push('есть ваше направление');
+  if (uni.category !== 'school' && (profile.targetMajors || []).length && teachesDirection(profile, uni)) reasons.push('есть ваше направление');
   if ((profile.targetRegions || []).includes(uni.region)) reasons.push('выбранный регион');
   if (profile.budgetTier === 'grant_only' && uni.hasFullGrantOrScholarship) reasons.push('есть 100% грант');
   const c = estimateChance(profile, uni);
@@ -106,7 +136,13 @@ export function pickTargetUniversities(profile, universities, { limit = 5 } = {}
   const regions = profile.targetRegions || [];
   // Regions the applicant chose come first; other regions only fill the list when those run out.
   const inRegion = regions.length ? trackPool.filter((u) => regions.includes(u.region)) : trackPool;
-  const pool = inRegion.length >= limit ? inRegion : trackPool;
+  const regionPool = inRegion.length >= limit ? inRegion : trackPool;
+  // The same for the direction: institutions that name the profession come first, then those with the broad
+  // major, and the rest only fill the list.
+  const enough = Math.min(limit, 3);
+  const exact = regionPool.filter((u) => directionFit(profile, u) === 2);
+  const broad = regionPool.filter((u) => directionFit(profile, u) >= 1);
+  const pool = exact.length >= enough ? exact : broad.length >= enough ? broad : regionPool;
   const ranked = pool
     .map((u) => {
       const chance = estimateChance(profile, u);

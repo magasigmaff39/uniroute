@@ -1,7 +1,9 @@
 // Cloud Firestore implementation of the document store (Admin SDK — bypasses security rules).
 // Equality filters run server-side (they only need Firestore's automatic single-field indexes);
-// inequality filters combined with other clauses, and all sorting, run in memory so the deployment
-// never depends on composite indexes. Per-user collections are small, so this stays cheap.
+// inequality filters combined with other clauses run in memory so the deployment never depends on
+// composite indexes. Sorting and the limit run in Firestore whenever a single-field index serves them
+// (no filter, or a range on the sorted field) — or when the caller says a composite index exists
+// (`indexed: true`, see firestore.indexes.json). Counting uses Firestore's aggregation, not a full read.
 import { getFirestore } from './firebaseAdmin.js';
 import { matchesWhere, sortDocs } from './store.js';
 
@@ -29,7 +31,20 @@ export async function createFirestoreStore() {
         else residual.push(clause);
       }
     }
-    return { ref, residual };
+    // Ordering and the limit can run in Firestore when nothing is left to filter in memory and an index serves
+    // them: no equality filter and a range (if any) on the first sorted field, or a declared composite index.
+    const orderBy = query.orderBy || [];
+    let native = false;
+    if (!residual.length && orderBy.length) {
+      const rangeField = inequality[0]?.[0];
+      const singleField = !equality.length && orderBy.length === 1 && (!rangeField || rangeField === orderBy[0][0]);
+      if (singleField || query.indexed) {
+        for (const [f, dir] of orderBy) ref = ref.orderBy(f, dir === 'desc' ? 'desc' : 'asc');
+        if (query.limit) ref = ref.limit(Number(query.limit));
+        native = true;
+      }
+    }
+    return { ref, residual, native };
   }
 
   return {
@@ -64,9 +79,10 @@ export async function createFirestoreStore() {
     },
 
     async find(col, query = {}) {
-      const { ref, residual } = buildQuery(col, query);
+      const { ref, residual, native } = buildQuery(col, query);
       const snap = await ref.get();
       let docs = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+      if (native) return docs;
       if (residual.length) docs = docs.filter((d) => matchesWhere(d, residual));
       docs = sortDocs(docs, query.orderBy || []);
       if (query.limit) docs = docs.slice(0, query.limit);
@@ -74,6 +90,12 @@ export async function createFirestoreStore() {
     },
 
     async count(col, query = {}) {
+      const { ref, residual } = buildQuery(col, { where: query.where });
+      if (!residual.length) {
+        // Aggregation query: billed per 1000 index entries instead of one read per document.
+        const snap = await ref.count().get();
+        return snap.data().count;
+      }
       return (await this.find(col, query)).length;
     },
 

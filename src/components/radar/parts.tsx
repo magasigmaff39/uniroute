@@ -1,3 +1,4 @@
+import { uniName } from '../../utils/uniName';
 import React from 'react';
 import { useTweenNumber } from '../../hooks/useTweenNumber';
 import type { ChanceFactor, FitTier, University } from '../../types';
@@ -102,7 +103,7 @@ export const RadarReadout: React.FC<{ uni: University; probability: number; tier
       <div key={uni.id} className="flex items-start gap-3 animate-fadeIn">
         <UniversityCrest uni={uni} size={44} rounded="rounded-full" />
         <div className="flex-1 min-w-0">
-          <p className="text-[15px] font-semibold text-[var(--ink-strong)] leading-snug line-clamp-2">{uni.name}</p>
+          <p className="text-[15px] font-semibold text-[var(--ink-strong)] leading-snug line-clamp-2">{uniName(uni)}</p>
           <p className="text-xs text-[var(--muted)] truncate mt-0.5">
             {uni.flag} {uni.city}, {uni.country}
           </p>

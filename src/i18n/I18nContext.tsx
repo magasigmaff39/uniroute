@@ -3,6 +3,7 @@ import type { AppLanguage } from '../types';
 import { translate, loadDictionary, LANGUAGES, DICTIONARIES } from './translations';
 import { getStoredLanguage, setStoredLanguage } from '../lib/api';
 import { lookup, subscribe, isTranslatable } from './autoTranslate';
+import { setNameLanguage } from '../utils/uniName';
 
 interface I18nValue {
   lang: AppLanguage;
@@ -45,6 +46,8 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [version, setVersion] = useState(0);
   // Kazakh and English load on demand: the first screen waits for its dictionary instead of flashing Russian.
   const ready = Boolean(DICTIONARIES[lang]);
+  // Institution names follow the language of the interface (utils/uniName.ts); set before the children render.
+  setNameLanguage(lang);
 
   const setLang = useCallback((next: AppLanguage) => {
     // The interface switches once the dictionary is here; offline, the current language simply stays.

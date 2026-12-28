@@ -1,3 +1,4 @@
+import { uniShort, uniName } from '../utils/uniName';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n/I18nContext';
 import { X, Copy, Check, FileText, Lightbulb, ArrowLeft, ArrowRight, Plus, Trash2, MessageSquareText, Loader2, Quote, HelpCircle, ChevronDown, ChevronUp, CheckCircle2, Info } from 'lucide-react';
@@ -335,7 +336,7 @@ export const EssayArchitectModal: React.FC<EssayArchitectModalProps> = ({ isOpen
                       const on = u.id === draft.university.universityId;
                       return (
                         <button key={u.id} type="button" role="radio" aria-checked={on} onClick={() => selectUniversity(u)} className="ar-chip max-w-full min-h-10 pl-1.5 pr-3 py-1 gap-2 font-semibold">
-                          <UniversityCrest uni={u} size={26} rounded="rounded-lg" /> <span className="truncate">{u.shortName}</span>
+                          <UniversityCrest uni={u} size={26} rounded="rounded-lg" /> <span className="truncate">{uniShort(u)}</span>
                         </button>
                       );
                     })}
@@ -360,7 +361,7 @@ export const EssayArchitectModal: React.FC<EssayArchitectModalProps> = ({ isOpen
                       className="w-full min-h-10 flex items-center justify-between gap-2 px-3 py-2.5 text-left text-xs sm:text-[13px] font-semibold text-slate-700 dark:text-zinc-300 hover:bg-slate-50 dark:hover:bg-zinc-800/50 transition-colors"
                     >
                       <span className="inline-flex items-center gap-2 min-w-0">
-                        <Info className="w-4 h-4 text-slate-400 dark:text-zinc-500 shrink-0" /> {t('essay.facts', { name: selectedUni.shortName })}
+                        <Info className="w-4 h-4 text-slate-400 dark:text-zinc-500 shrink-0" /> {t('essay.facts', { name: uniShort(selectedUni) })}
                       </span>
                       {factsOpen ? <ChevronUp className="w-4 h-4 text-slate-400 shrink-0" /> : <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />}
                     </button>
@@ -383,7 +384,7 @@ export const EssayArchitectModal: React.FC<EssayArchitectModalProps> = ({ isOpen
               <Field id="essay-professional" label={t('essay.f.professional')} value={draft.future.professional} onChange={(v) => setFuture({ professional: v })} placeholder={t('essay.ph.professional')} rows={2} />
               <Field id="essay-direction" label={t('essay.f.direction')} value={draft.future.direction} onChange={(v) => setFuture({ direction: v })} placeholder={t('essay.ph.direction')} rows={2} />
               <Field id="essay-problems" label={t('essay.f.problems')} value={draft.future.problems} onChange={(v) => setFuture({ problems: v })} placeholder={t('essay.ph.problems')} rows={2} />
-              <Field id="essay-helps" label={t('essay.f.howHelps')} value={draft.future.howHelps} onChange={(v) => setFuture({ howHelps: v })} placeholder={t('essay.ph.howHelps', { name: selectedUni?.shortName || t('essay.theUniversity') })} rows={3} />
+              <Field id="essay-helps" label={t('essay.f.howHelps')} value={draft.future.howHelps} onChange={(v) => setFuture({ howHelps: v })} placeholder={t('essay.ph.howHelps', { name: uniShort(selectedUni) || t('essay.theUniversity') })} rows={3} />
             </div>
           )}
 
@@ -595,10 +596,10 @@ function buildOutline(d: EssayDraft, profile: ApplicantProfile, universities: Un
     );
   const parts = [
     t('essay.title').toUpperCase(),
-    [profile.name && `${t('essay.copy.candidate')}: ${profile.name}`, uni && `${t('essay.f.university')}: ${uni.name}`, d.university.program && `${t('essay.f.program')}: ${d.university.program}`].filter(Boolean).join(' · '),
+    [profile.name && `${t('essay.copy.candidate')}: ${profile.name}`, uni && `${t('essay.f.university')}: ${uniName(uni)}`, d.university.program && `${t('essay.f.program')}: ${d.university.program}`].filter(Boolean).join(' · '),
     section(`1. ${t('essay.stage.hook').toUpperCase()}`, [d.hook.trim()]),
     section(`2. ${t('essay.stage.projects').toUpperCase()}`, projects),
-    section(`3. ${t('essay.stage.university').toUpperCase()}${uni ? ` — ${uni.shortName}` : ''}`, [
+    section(`3. ${t('essay.stage.university').toUpperCase()}${uni ? ` — ${uniShort(uni)}` : ''}`, [
       line(t('essay.f.whyUniversity'), d.university.whyUniversity),
       line(t('essay.f.whyProgram'), d.university.whyProgram),
       line(t('essay.f.features'), d.university.features),

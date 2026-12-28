@@ -1,3 +1,4 @@
+import { uniName } from '../../utils/uniName';
 import React, { useId, useMemo, useState } from 'react';
 import { ArrowRight, Check, SlidersHorizontal } from 'lucide-react';
 import type { ApplicantProfile, BudgetTier, IntendedMajor } from '../../types';
@@ -12,7 +13,8 @@ import { UniversityCrest } from '../ui/UniversityCrest';
 
 const POOL = radarPool(UNIVERSITY_DATABASE, 'university');
 const SECTORS = buildSectors(POOL);
-const MAJORS: IntendedMajor[] = ['cs_ai', 'software_eng', 'data_science', 'robotics', 'business_finance', 'economics', 'medicine_bio', 'international_law', 'media_design', 'engineering', 'natural_sciences', 'humanities', 'education', 'linguistics'];
+// Every field side by side: the survey showed that a list opening with four IT lines reads as «not for me».
+const MAJORS: IntendedMajor[] = ['medicine_bio', 'natural_sciences', 'education', 'humanities', 'linguistics', 'international_law', 'economics', 'business_finance', 'media_design', 'engineering', 'robotics', 'cs_ai', 'software_eng', 'data_science'];
 const BUDGETS: BudgetTier[] = ['grant_only', 'up_to_5k', 'up_to_15k', 'above_25k'];
 /** Names people recognise, so the dial reads at a glance. Their position still comes from the model. */
 const LANDMARKS = ['nu', 'kaist', 'aitu', 'eth', 'mit', 'kbtu', 'hkust', 'nus', 'kimep'];
@@ -172,7 +174,7 @@ export const HeroSection: React.FC<{ onStart: () => void; onLogin: () => void }>
                 <p className="text-xs text-[var(--muted)]">{t('radar.try')}</p>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1 mt-3">
-                <Slider name="GPA" value={scores.gpa} scale={SCALE.gpa} shown={`${scores.gpa.toFixed(1)}`} onChange={(gpa) => set({ gpa })} />
+                <Slider name={t('radar.gpa')} value={scores.gpa} scale={SCALE.gpa} shown={`${scores.gpa.toFixed(1)}`} onChange={(gpa) => set({ gpa })} />
                 <Slider name="IELTS" value={scores.ielts} scale={SCALE.ielts} shown={scores.ielts > SCALE.ielts.min ? scores.ielts.toFixed(1) : none} onChange={(ielts) => set({ ielts })} />
                 <Slider name="SAT" value={scores.sat} scale={SCALE.sat} shown={scores.sat > SCALE.sat.min ? String(scores.sat) : none} onChange={(sat) => set({ sat })} />
                 <Slider name={t('ЕНТ')} value={scores.unt} scale={SCALE.unt} shown={scores.unt > SCALE.unt.min ? String(scores.unt) : none} onChange={(unt) => set({ unt })} />
@@ -210,7 +212,7 @@ export const HeroSection: React.FC<{ onStart: () => void; onLogin: () => void }>
                   <div key={uni.id} className="flex items-start gap-3 animate-fadeIn">
                     <UniversityCrest uni={uni} size={44} rounded="rounded-full" />
                     <div className="flex-1 min-w-0">
-                      <p className="text-sm font-semibold text-[var(--ink-strong)] truncate">{uni.name}</p>
+                      <p className="text-sm font-semibold text-[var(--ink-strong)] truncate">{uniName(uni)}</p>
                       <p className="text-xs text-[var(--muted)] truncate mt-0.5">
                         {uni.flag} {uni.city}, {uni.country}
                       </p>

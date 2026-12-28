@@ -21,6 +21,19 @@ export function parseAcceptanceRate(rate) {
 }
 
 /**
+ * Whether an English certificate (IELTS, TOEFL…) is part of admission. Universities of Kazakhstan that admit by
+ * the ЕНТ or by their own exam, and local schools and colleges, do not ask for one — so a missing IELTS must not
+ * lower the chance there, and nobody bound for them should be told to «сдать IELTS».
+ */
+export function needsLanguageCertificate(uni) {
+  if (!uni || uni.region !== 'kazakhstan') return true;
+  if (uni.category === 'school' || uni.category === 'college') return false;
+  const policy = uni.admissions?.testPolicy;
+  if (policy === 'unt' || policy === 'internal_exam') return false;
+  return (uni.minIelts || 0) >= 5.5;
+}
+
+/**
  * Core factor computation. Returns { probability, factors, tier } for a given (profile, university, overrides).
  * `overrides` lets projections substitute a hypothetical IELTS/SAT/UNT score.
  */
@@ -32,20 +45,25 @@ export function estimateChance(profile, uni, overrides = {}) {
 
   const gpa = normalizeGpa(profile.gpa, profile.gpaScale);
   const gpaGap = gpa - uni.minGpa;
-  if (gpaGap >= 0.3) push(factors, 'GPA', +12, `GPA ${gpa.toFixed(2)} заметно выше порога ${uni.minGpa}`);
-  else if (gpaGap >= 0) push(factors, 'GPA', +5, `GPA ${gpa.toFixed(2)} соответствует порогу ${uni.minGpa}`);
-  else if (gpaGap >= -0.3) push(factors, 'GPA', -12, `GPA ${gpa.toFixed(2)} ниже порога ${uni.minGpa}`);
-  else push(factors, 'GPA', -25, `GPA ${gpa.toFixed(2)} существенно ниже порога ${uni.minGpa}`);
+  // Named on the applicant's own scale: «4.5 из 5» says more to a school student than «GPA 3.60» of the 4.0 scale
+  // the thresholds are kept in.
+  const five = profile.gpaScale === '5.0';
+  const own = five ? `Средний балл ${profile.gpa} из 5` : `GPA ${gpa.toFixed(2)}`;
+  const min = five ? `${((uni.minGpa / 4) * 5).toFixed(1)} из 5` : uni.minGpa;
+  if (gpaGap >= 0.3) push(factors, 'GPA', +12, `${own} заметно выше порога ${min}`);
+  else if (gpaGap >= 0) push(factors, 'GPA', +5, `${own} соответствует порогу ${min}`);
+  else if (gpaGap >= -0.3) push(factors, 'GPA', -12, `${own} ниже порога ${min}`);
+  else push(factors, 'GPA', -25, `${own} существенно ниже порога ${min}`);
 
   // IELTS
   const ielts = overrides.ielts ?? (profile.hasIelts ? profile.ieltsScore : null);
-  const isLocalSchoolOrCollege = uni.region === 'kazakhstan' && (uni.category === 'school' || uni.category === 'college');
-  if (ielts == null) {
-    if (isLocalSchoolOrCollege) {
-      push(factors, 'IELTS', -2, `Языковой сертификат опционален (отбор по внутреннему тестированию и табелю)`);
-    } else {
-      push(factors, 'IELTS', -18, `IELTS ещё не сдан (требуется ${uni.minIelts}+)`);
-    }
+  const certificate = needsLanguageCertificate(uni);
+  if (!certificate) {
+    // Admission by the ЕНТ, a school's own exam or the grades: a certificate is a small plus, its absence is nothing.
+    if (ielts != null && ielts >= Math.max(5.5, uni.minIelts || 0)) push(factors, 'IELTS', +3, `IELTS ${ielts} — плюс, хотя сертификат здесь не обязателен`);
+    else push(factors, 'IELTS', 0, 'Языковой сертификат не обязателен: приём по ЕНТ, экзамену заведения или аттестату');
+  } else if (ielts == null) {
+    push(factors, 'IELTS', -18, `IELTS ещё не сдан (требуется ${uni.minIelts}+)`);
   } else {
     const gap = ielts - uni.minIelts;
     if (gap >= 1) push(factors, 'IELTS', +10, `IELTS ${ielts} — сильный запас над порогом ${uni.minIelts}`);
@@ -86,7 +104,7 @@ export function estimateChance(profile, uni, overrides = {}) {
 
   // Olympiads
   const oly = profile.olympiadLevel || 'none';
-  if (oly === 'international') push(factors, 'Олимпиады', +22, 'Международная олимпиада — сильнейший сигнал для STEM-вузов');
+  if (oly === 'international') push(factors, 'Олимпиады', +22, 'Международная олимпиада — один из самых сильных аргументов для приёмной комиссии');
   else if (oly === 'republican') push(factors, 'Олимпиады', +14, 'Республиканская олимпиада — конкурентное преимущество');
   else if (oly === 'city') push(factors, 'Олимпиады', +6, 'Городская олимпиада — плюс к портфолио');
   else if (acceptance <= 15) push(factors, 'Олимпиады', -6, 'Нет олимпиадных наград — для селективного вуза это минус');
@@ -100,13 +118,15 @@ export function estimateChance(profile, uni, overrides = {}) {
 
   // Major fit
   const majorFit = (uni.supportedMajors || []).some((m) => (profile.targetMajors || []).includes(m));
-  if (majorFit) push(factors, 'Специальность', +4, 'Вуз силён в выбранной специальности');
-  else push(factors, 'Специальность', -8, 'Выбранная специальность не входит в сильные направления вуза');
+  if (uni.category === 'school') {
+    // A school teaches every subject: the future profession does not change the chance of getting in.
+  } else if (majorFit) push(factors, 'Специальность', +4, 'Здесь сильное ваше направление');
+  else push(factors, 'Специальность', -8, 'Вашего направления нет среди сильных программ этого заведения');
 
   // Budget feasibility
   if (profile.budgetTier === 'grant_only') {
     if (uni.hasFullGrantOrScholarship) push(factors, 'Финансы', +3, 'Есть путь к 100% финансированию');
-    else push(factors, 'Финансы', -30, 'Полного гранта нет — при бюджете $0 поступление нереалистично');
+    else push(factors, 'Финансы', -30, 'Полного гранта нет, а платное обучение вы не рассматриваете');
     if (uni.financialAidType === 'need_based' && uni.region === 'usa_canada') {
       push(factors, 'Финансы', -6, 'Need-aware приём: запрос полной помощи снижает шансы иностранцев');
     }
@@ -138,20 +158,21 @@ export function estimateWithProjections(profile, uni) {
   const projections = {};
   const prepPlan = [];
 
-  if (!profile.hasIelts) {
+  if (!profile.hasIelts && needsLanguageCertificate(uni)) {
     const scores = [uni.minIelts, Math.min(9, uni.minIelts + 0.5), Math.min(9, uni.minIelts + 1)];
     projections.ifIelts = uniq(scores).map((score) => ({ score, probability: estimateChance(profile, uni, { ielts: score }).probability }));
-    prepPlan.push(buildPrepPlan('IELTS', profile.ieltsScore ?? 5.0, uni.minIelts + 0.5));
+    // No certificate — no score of one's own: a number left in the profile is not the applicant's result.
+    prepPlan.push(buildPrepPlan('IELTS', 5.0, uni.minIelts + 0.5));
   }
   if (uni.minSat && !profile.hasSat && (uni.admissions?.testPolicy || 'required') !== 'blind') {
     const scores = [uni.minSat, Math.min(1600, uni.minSat + 60), Math.min(1600, uni.minSat + 120)];
     projections.ifSat = uniq(scores).map((score) => ({ score, probability: estimateChance(profile, uni, { sat: score }).probability }));
-    prepPlan.push(buildPrepPlan('SAT', profile.satScore ?? 1100, Math.min(1600, uni.minSat + 60)));
+    prepPlan.push(buildPrepPlan('SAT', 1100, Math.min(1600, uni.minSat + 60)));
   }
   if (uni.minUnt && !profile.hasUnt) {
     const scores = [uni.minUnt, Math.min(140, uni.minUnt + 15), Math.min(140, uni.minUnt + 30)];
     projections.ifUnt = uniq(scores).map((score) => ({ score, probability: estimateChance(profile, uni, { unt: score }).probability }));
-    prepPlan.push(buildPrepPlan('UNT', profile.untScore ?? 60, Math.min(140, uni.minUnt + 15)));
+    prepPlan.push(buildPrepPlan('UNT', 60, Math.min(140, uni.minUnt + 15)));
   }
 
   if (Object.keys(projections).length) result.projections = projections;

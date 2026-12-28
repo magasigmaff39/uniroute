@@ -1,4 +1,5 @@
 // Typed HTTP errors + Express error middleware. Services throw HttpError; routes never format errors themselves.
+import { recordError } from '../services/metrics.service.js';
 
 export class HttpError extends Error {
   /**
@@ -33,6 +34,7 @@ export function errorMiddleware(err, req, res, _next) {
     return res.status(413).json({ error: 'Файл слишком большой', code: 'FILE_TOO_LARGE' });
   }
   if (err instanceof HttpError) {
+    if (err.status >= 500) recordError({ source: 'backend', message: `${err.code}: ${err.message}`, route: `${req.method} ${req.path}`, status: err.status, userId: req.user?.id || null });
     return res.status(err.status).json({ error: err.message, code: err.code, details: err.details });
   }
   if (err?.type === 'entity.too.large') {
@@ -42,6 +44,7 @@ export function errorMiddleware(err, req, res, _next) {
     return res.status(400).json({ error: 'Некорректный JSON в теле запроса', code: 'BAD_JSON' });
   }
   console.error(`[${new Date().toISOString()}] Unhandled error on ${req.method} ${req.originalUrl}:`, err);
+  recordError({ source: 'backend', message: err?.message || String(err), route: `${req.method} ${req.path}`, stack: err?.stack, status: 500, userId: req.user?.id || null });
   return res.status(500).json({ error: 'Внутренняя ошибка сервера', code: 'INTERNAL' });
 }
 

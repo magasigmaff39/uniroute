@@ -1,11 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { AlertCircle, Loader2, X, KeyRound, Eye, EyeOff, Check, ArrowRight, ArrowLeft, Mail, ShieldCheck, Landmark, GraduationCap, School, Globe2 } from 'lucide-react';
+import { AlertCircle, Loader2, X, KeyRound, Check, ArrowRight, ArrowLeft, Mail, ShieldCheck, Landmark, GraduationCap, School, Globe2 } from 'lucide-react';
 import { registerUser, loginUser, loginWithGoogle, canUseGoogle, preloadGoogle, UserAccount } from '../lib/auth';
-import { authApi, ApiError, type AuthConfig } from '../lib/api';
+import { authApi, type AuthConfig } from '../lib/api';
+import { errorText } from '../lib/errorText';
 import { EducationGrade, TargetTrack } from '../types';
 import { useToast } from '../context/ToastContext';
 import { useI18n } from '../i18n/I18nContext';
 import { BrandLogo, BrandMark } from './ui/Brand';
+import { PasswordInput } from './auth/PasswordInput';
+import { MIN_PASSWORD, PasswordReset } from './auth/PasswordReset';
 
 export type AuthMode = 'register' | 'login';
 
@@ -38,51 +41,12 @@ const GoogleMark: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' })
   </svg>
 );
 
-const PasswordInput: React.FC<{
-  value: string;
-  onChange: (v: string) => void;
-  placeholder: string;
-  autoComplete: string;
-  name?: string;
-  showLabel: string;
-  hideLabel: string;
-  id?: string;
-  invalid?: boolean;
-  describedBy?: string;
-}> = ({ value, onChange, placeholder, autoComplete, name, showLabel, hideLabel, id, invalid, describedBy }) => {
-  const [show, setShow] = useState(false);
-  return (
-    <div className="relative">
-      <input
-        id={id}
-        type={show ? 'text' : 'password'}
-        required
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
-        autoComplete={autoComplete}
-        name={name}
-        aria-invalid={invalid || undefined}
-        aria-describedby={invalid ? describedBy : undefined}
-        className="ar-input pr-11"
-      />
-      <button
-        type="button"
-        onClick={() => setShow((v) => !v)}
-        className="absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-zinc-800 transition-colors"
-        aria-label={show ? hideLabel : showLabel}
-        title={show ? hideLabel : showLabel}
-      >
-        {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-      </button>
-    </div>
-  );
-};
-
 export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'register', onClose, onSuccess }) => {
   const { notify } = useToast();
   const { t, lang } = useI18n();
   const [mode, setMode] = useState<AuthMode>(initialMode);
+  /** «Забыли пароль?» replaces the sign-in form until the reset is done or cancelled. */
+  const [resetOpen, setResetOpen] = useState(false);
   const [registerStep, setRegisterStep] = useState<RegisterSubStep>('data');
   const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null);
 
@@ -156,17 +120,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'reg
   const googleAvailable = canUseGoogle() && (authConfig?.googleSignIn ?? true);
   const otpRequired = authConfig?.otpRequired ?? false;
 
-  const describeError = (err: unknown, fallback: string) => {
-    if (err instanceof ApiError) return err.code === 'NETWORK' ? t('common.backendOffline') : err.message;
-    return err instanceof Error ? err.message : fallback;
-  };
+  const describeError = (err: unknown, fallback: string) => errorText(err, t, lang, fallback);
 
   const validateData = () => {
     const next: Record<string, string> = {};
     if (!firstName.trim()) next.firstName = t('auth.err.firstName');
     if (!lastName.trim()) next.lastName = t('auth.err.lastName');
     if (!gmail.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(gmail)) next.gmail = t('auth.err.email');
-    if (!password || password.length < 6) next.password = t('auth.err.password');
+    if (!password || password.length < MIN_PASSWORD) next.password = t('auth.err.password');
     if (password !== confirmPassword) next.confirmPassword = t('auth.err.mismatch');
     setFieldErrors(next);
     return Object.keys(next).length === 0;
@@ -289,6 +250,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'reg
 
   const switchMode = (m: AuthMode) => {
     setMode(m);
+    setResetOpen(false);
     setError(null);
     setFieldErrors({});
   };
@@ -343,7 +305,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'reg
           <div className="absolute inset-0 ar-reticle opacity-70 pointer-events-none" aria-hidden />
 
           <div className="relative flex items-center gap-3">
-            <BrandMark className="h-8" />
+            <BrandMark className="h-9 text-[var(--ink-strong)]" />
             <div>
               <p className="font-display text-lg font-bold tracking-[-0.02em] leading-none text-[var(--ink-strong)]">UniRoute</p>
               <p className="text-xs text-[var(--muted)] mt-1">{t('header.tagline')}</p>
@@ -375,8 +337,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'reg
               <div className="md:hidden mb-4">
                 <BrandLogo size="sm" />
               </div>
-              <h3 className="text-xl sm:text-2xl font-bold text-slate-950 dark:text-white">{mode === 'register' ? t('auth.registration') : t('auth.welcomeBack')}</h3>
-              <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1.5">{mode === 'register' ? t('auth.registerSubtitle') : t('auth.loginSubtitle')}</p>
+              <h3 className="text-xl sm:text-2xl font-bold text-slate-950 dark:text-white">{mode === 'register' ? t('auth.registration') : resetOpen ? t('auth.reset.title') : t('auth.welcomeBack')}</h3>
+              <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1.5">{mode === 'register' ? t('auth.registerSubtitle') : resetOpen ? t('auth.reset.subtitle') : t('auth.loginSubtitle')}</p>
             </div>
             <button type="button" onClick={onClose} className="ar-btn ar-btn-icon -mr-2 -mt-1 shrink-0" aria-label={t('common.close')}>
               <X className="w-5 h-5" />
@@ -631,7 +593,20 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'reg
               </form>
             )}
 
-            {mode === 'login' && (
+            {mode === 'login' && resetOpen && (
+              <PasswordReset
+                initialEmail={loginEmail}
+                onCancel={() => setResetOpen(false)}
+                onDone={(email) => {
+                  setResetOpen(false);
+                  setLoginEmail(email);
+                  setLoginPassword('');
+                  notify(t('auth.reset.done'), 'success');
+                }}
+              />
+            )}
+
+            {mode === 'login' && !resetOpen && (
               <div className="space-y-4">
                 {googleAvailable && (
                   <div className="space-y-3">
@@ -654,6 +629,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, initialMode = 'reg
                     {t('auth.password')}
                   </label>
                   <PasswordInput id="auth-login-pass" value={loginPassword} onChange={setLoginPassword} placeholder={t('auth.yourPassword')} autoComplete="current-password" showLabel={t('auth.showPassword')} hideLabel={t('auth.hidePassword')} />
+                  <div className="flex justify-end mt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError(null);
+                        setResetOpen(true);
+                      }}
+                      className="ar-link text-xs min-h-8"
+                    >
+                      {t('auth.reset.link')}
+                    </button>
+                  </div>
                 </div>
                 <button type="submit" disabled={loading} aria-busy={loading || undefined} className={`${primaryBtn} mt-1`}>
                   {loading ? (

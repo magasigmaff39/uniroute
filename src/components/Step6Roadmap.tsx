@@ -1,3 +1,4 @@
+import { uniName } from '../utils/uniName';
 import React, { useState } from 'react';
 import { useI18n } from '../i18n/I18nContext';
 import {
@@ -62,7 +63,7 @@ export const Step6Roadmap: React.FC<Step6RoadmapProps> = ({
       case 'essay':
         return <span className="ar-badge">{t('Мотивация')}</span>;
       case 'deadlines':
-        return <span className="ar-badge">{t('Дедлайн')}</span>;
+        return <span className="ar-badge">{t('tasks.link.deadline')}</span>;
       default:
         return <span className="ar-badge">{t('Активность')}</span>;
     }
@@ -125,12 +126,12 @@ export const Step6Roadmap: React.FC<Step6RoadmapProps> = ({
                   {t('roadmap.targetGoalNotice')}
                 </p>
                 <h4 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white">
-                  {primaryTarget.name} ({primaryTarget.shortName})
+                  {uniName(primaryTarget)}
                 </h4>
               </div>
             </div>
             <span className="ar-badge shrink-0">
-              {primaryTarget.category === 'school' ? t('category.school') : primaryTarget.category === 'college' ? t('category.college') : t('category.university')}
+              {t(`pick.kind.${primaryTarget.category || 'university'}`)}
             </span>
           </div>
         );

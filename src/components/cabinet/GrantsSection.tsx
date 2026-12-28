@@ -1,3 +1,5 @@
+import { uniShort } from '../../utils/uniName';
+import { budgetLabel, localCost } from '../../utils/money';
 import React, { useMemo } from 'react';
 import { Wallet, HandCoins, Lightbulb, CheckCircle2, AlertCircle, Pencil, ArrowRight, Plus, Info } from 'lucide-react';
 import type { ApplicantProfile, NavTarget, University, UploadedDocument } from '../../types';
@@ -20,7 +22,6 @@ interface GrantsSectionProps {
 }
 
 const BUDGET_CAP: Record<ApplicantProfile['budgetTier'], number> = { grant_only: 0, up_to_5k: 5000, up_to_15k: 15000, above_25k: Number.POSITIVE_INFINITY };
-const usd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 
 /** «Гранты»: for each university — is there full funding, a rough grant range and the cost against the budget. */
 export const GrantsSection: React.FC<GrantsSectionProps> = ({ profile, completeness, documents, portfolioCount, universities, ownList, onNavigate, onAddUniversity }) => {
@@ -56,7 +57,7 @@ export const GrantsSection: React.FC<GrantsSectionProps> = ({ profile, completen
               <Pencil className="w-3.5 h-3.5" /> {t('cabinet.edit')}
             </button>
           </div>
-          <p className="text-lg font-semibold text-slate-900 dark:text-white mt-3 leading-tight">{t(`quick.budget.${profile.budgetTier}`)}</p>
+          <p className="text-lg font-semibold text-slate-900 dark:text-white mt-3 leading-tight">{budgetLabel(profile.budgetTier, t)}</p>
           <p className="text-xs text-slate-500 dark:text-zinc-400 mt-1">{t('grants.budget')}</p>
         </div>
         <div className="ar-card p-5 min-w-0">
@@ -88,7 +89,7 @@ export const GrantsSection: React.FC<GrantsSectionProps> = ({ profile, completen
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-slate-900 dark:text-white break-words">{uni.shortName}</p>
+                        <p className="text-sm font-semibold text-slate-900 dark:text-white break-words">{uniShort(uni)}</p>
                         <p className="text-xs text-slate-500 dark:text-zinc-400 truncate mt-0.5">
                           {uni.flag} {uni.city}, {uni.country}
                         </p>
@@ -110,7 +111,7 @@ export const GrantsSection: React.FC<GrantsSectionProps> = ({ profile, completen
 
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 mt-3 pt-3 border-t border-[var(--line)] text-xs text-slate-500 dark:text-zinc-400">
                       <span>{t('grants.admission', { n: a.admission })}</span>
-                      <span>{t('grants.cost', { tuition: usd(uni.tuitionUSDPerYear), living: usd(uni.livingCostUSDPerYear) })}</span>
+                      <span>{t('grants.cost', { tuition: localCost(uni.tuitionUSDPerYear, uni, t), living: localCost(uni.livingCostUSDPerYear, uni, t) })}</span>
                       <span className={`ar-badge ${fits ? 'ar-badge-green' : ''}`}>
                         {fits ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertCircle className="w-3.5 h-3.5" />}
                         {t(fits ? 'grants.fits' : 'grants.notFits')}

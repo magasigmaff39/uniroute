@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { X, ListChecks, ListPlus, Plus, Loader2, Trash2, CheckCircle2, Circle, Clock, CalendarDays, AlertCircle } from 'lucide-react';
 import type { ApplicantProfile, TaskCategory, TaskStatus, UserTask } from '../types';
-import { tasksApi, ApiError, type TaskStats } from '../lib/api';
+import { tasksApi, type TaskStats } from '../lib/api';
+import { errorText } from '../lib/errorText';
 import { useI18n } from '../i18n/I18nContext';
 import { useToast } from '../context/ToastContext';
 
@@ -16,7 +17,7 @@ interface TasksModalProps {
 const CATEGORIES: TaskCategory[] = ['sat', 'ielts', 'unt', 'documents', 'essay', 'application', 'olympiad', 'portfolio', 'other'];
 
 export const TasksModal: React.FC<TasksModalProps> = ({ isOpen, onClose, isAuthenticated, onOpenAuth, profile }) => {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { notify } = useToast();
   const [tasks, setTasks] = useState<UserTask[]>([]);
   const [stats, setStats] = useState<TaskStats | null>(null);
@@ -31,8 +32,8 @@ export const TasksModal: React.FC<TasksModalProps> = ({ isOpen, onClose, isAuthe
   const [generating, setGenerating] = useState(false);
 
   const describeError = useCallback(
-    (err: unknown) => (err instanceof ApiError ? (err.code === 'NETWORK' ? t('common.backendOffline') : err.message) : t('common.error')),
-    [t],
+    (err: unknown) => errorText(err, t, lang),
+    [t, lang],
   );
 
   const load = useCallback(async () => {

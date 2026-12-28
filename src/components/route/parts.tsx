@@ -1,5 +1,6 @@
 // Building blocks of «Мой путь»: stage markers, «what decides admission», exams with a preparation plan,
 // the «before → after» view of a changed decision and the official links of a university.
+import { uniShort } from '../../utils/uniName';
 import React, { useState } from 'react';
 import { Check, ArrowRight, Plus, Minus, CalendarPlus, Loader2, ExternalLink } from 'lucide-react';
 import type { University } from '../../types';
@@ -71,7 +72,7 @@ export const ExamCard: React.FC<{ exam: ExamNeed; onCreatePlan?: (tasks: Planned
   const [date, setDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [created, setCreated] = useState<number | null>(null);
-  const unis = exam.universities.map((id) => UNIVERSITY_BY_ID.get(id)?.shortName).filter(Boolean) as string[];
+  const unis = exam.universities.map((id) => uniShort(UNIVERSITY_BY_ID.get(id))).filter(Boolean) as string[];
   // The earliest exam date that still leaves a week to prepare (fixed for the life of the card).
   const [minDate] = useState(() => new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10));
   const preview = date ? prepPlanTasks(exam, date, t, tx) : [];
@@ -175,7 +176,7 @@ export const ExamCard: React.FC<{ exam: ExamNeed; onCreatePlan?: (tasks: Planned
 /** «What changes»: the consequences of a new decision, shown before the applicant confirms it. */
 export const DiffView: React.FC<{ diff: RouteDiff }> = ({ diff }) => {
   const { t, lang } = useI18n();
-  const name = (id: string) => UNIVERSITY_BY_ID.get(id)?.shortName || id;
+  const name = (id: string) => uniShort(UNIVERSITY_BY_ID.get(id)) || id;
   const rows: { tone: 'add' | 'remove' | 'info'; text: string }[] = [];
   if (diff.step) rows.push({ tone: 'info', text: t('route.diff.step', { from: t(`route.step.${diff.step[0]}`), to: t(`route.step.${diff.step[1]}`) }) });
   if (diff.goal) rows.push({ tone: 'info', text: t('route.diff.goal', { goal: t(`goal.${diff.goal[1]}`) }) });

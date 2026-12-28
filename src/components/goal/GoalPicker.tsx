@@ -1,5 +1,5 @@
-import React from 'react';
-import { Check, UsersRound } from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, ChevronDown, UsersRound } from 'lucide-react';
 import type { StudyGoal, UserRole } from '../../types';
 import { useI18n } from '../../i18n/I18nContext';
 import { GOALS } from '../../utils/goals';
@@ -13,9 +13,14 @@ interface GoalPickerProps {
   compact?: boolean;
 }
 
-/** «Что вы планируете?» — the choice that rebuilds the cabinet around the applicant's goal. */
+/** What most applicants come for; the other goals wait behind «Другие цели» so the first choice stays short. */
+const USUAL: StudyGoal[] = ['school', 'college', 'bachelor', 'master'];
+
+/** «Куда вы хотите поступить?» — the choice that rebuilds the cabinet around the applicant's goal. */
 export const GoalPicker: React.FC<GoalPickerProps> = ({ value, onChange, role = 'student', onRoleChange, compact }) => {
   const { t } = useI18n();
+  const [all, setAll] = useState(Boolean(value && !USUAL.includes(value)));
+  const shown = all ? [...GOALS].sort((a, b) => Number(USUAL.includes(b.id)) - Number(USUAL.includes(a.id))) : GOALS.filter((g) => USUAL.includes(g.id));
   return (
     <div className="space-y-4">
       {!compact && (
@@ -25,7 +30,7 @@ export const GoalPicker: React.FC<GoalPickerProps> = ({ value, onChange, role = 
         </div>
       )}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2.5" role="radiogroup" aria-label={t('goal.pick.title')}>
-        {GOALS.map(({ id, icon: Icon }) => {
+        {shown.map(({ id, icon: Icon }) => {
           const on = value === id;
           return (
             <button
@@ -58,6 +63,11 @@ export const GoalPicker: React.FC<GoalPickerProps> = ({ value, onChange, role = 
           );
         })}
       </div>
+      {!all && (
+        <button type="button" onClick={() => setAll(true)} className="ar-link text-sm min-h-9">
+          {t('goal.pick.more')} <ChevronDown className="w-4 h-4" />
+        </button>
+      )}
       {onRoleChange && (
         <label className="flex items-start gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-subtle)] p-3.5 cursor-pointer">
           <input type="checkbox" checked={role === 'parent'} onChange={(e) => onRoleChange(e.target.checked ? 'parent' : 'student')} className="mt-0.5 w-4 h-4 rounded accent-blue-600 cursor-pointer" />

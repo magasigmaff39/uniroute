@@ -1,3 +1,4 @@
+import { uniShort, uniName } from '../utils/uniName';
 import React, { useEffect, useState } from 'react';
 import { useI18n } from '../i18n/I18nContext';
 import { X, Calendar, Download, Filter, ExternalLink } from 'lucide-react';
@@ -5,6 +6,7 @@ import { UniversityCrest } from './ui/UniversityCrest';
 import { getUniversityById } from '../data/universities';
 import { UNIVERSITY_DATABASE } from '../data/universities';
 import { parseRuDeadline, toIcsDate, daysUntil } from '../utils/dates';
+import { opensAdmission } from '../../shared/logic/dates.js';
 
 interface DeadlineCalendarModalProps {
   isOpen: boolean;
@@ -34,9 +36,9 @@ export const DeadlineCalendarModal: React.FC<DeadlineCalendarModalProps> = ({
       list.push({
         id: `${uni.id}-early`,
         uniId: uni.id,
-        uniName: uni.name,
-        shortName: uni.shortName,
-        type: 'Ранний прием (Early Round)',
+        uniName: uniName(uni),
+        shortName: uniShort(uni),
+        typeKey: opensAdmission(uni.earlyDeadline) ? 'dl.t.appStart' : 'dl.t.appEarly',
         deadline: uni.earlyDeadline,
         country: uni.country,
         region: uni.region,
@@ -47,9 +49,9 @@ export const DeadlineCalendarModal: React.FC<DeadlineCalendarModalProps> = ({
     list.push({
       id: `${uni.id}-regular`,
       uniId: uni.id,
-      uniName: uni.name,
-      shortName: uni.shortName,
-      type: 'Основной раунд / Грантовый конкурс',
+      uniName: uniName(uni),
+      shortName: uniShort(uni),
+      typeKey: 'dl.t.app',
       deadline: uni.regularDeadline,
       country: uni.country,
       region: uni.region,
@@ -72,7 +74,7 @@ export const DeadlineCalendarModal: React.FC<DeadlineCalendarModalProps> = ({
       const start = toIcsDate(ev.date);
       const end = toIcsDate(new Date(ev.date.getTime() + 86_400_000));
       const uid = `${ev.id}@admitroute`;
-      icsContent += `BEGIN:VEVENT\r\nUID:${uid}\r\nSUMMARY:${ev.shortName} — ${tx(ev.type)}\r\nDESCRIPTION:Срок подачи в ${ev.uniName}: ${tx(ev.deadline)}. Портал: ${ev.portalUrl}\r\nURL:${ev.portalUrl}\r\nSTATUS:CONFIRMED\r\nDTSTART;VALUE=DATE:${start}\r\nDTEND;VALUE=DATE:${end}\r\nBEGIN:VALARM\r\nTRIGGER:-P7D\r\nACTION:DISPLAY\r\nDESCRIPTION:Через неделю дедлайн ${ev.shortName}\r\nEND:VALARM\r\nEND:VEVENT\r\n`;
+      icsContent += `BEGIN:VEVENT\r\nUID:${uid}\r\nSUMMARY:${ev.shortName} — ${t(ev.typeKey)}\r\nDESCRIPTION:Срок подачи в ${ev.uniName}: ${tx(ev.deadline)}. Портал: ${ev.portalUrl}\r\nURL:${ev.portalUrl}\r\nSTATUS:CONFIRMED\r\nDTSTART;VALUE=DATE:${start}\r\nDTEND;VALUE=DATE:${end}\r\nBEGIN:VALARM\r\nTRIGGER:-P7D\r\nACTION:DISPLAY\r\nDESCRIPTION:Через неделю дедлайн ${ev.shortName}\r\nEND:VALARM\r\nEND:VEVENT\r\n`;
     });
 
     icsContent += `END:VCALENDAR\r\n`;
@@ -171,7 +173,7 @@ export const DeadlineCalendarModal: React.FC<DeadlineCalendarModalProps> = ({
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                     <h4 className="text-sm font-semibold text-slate-900 dark:text-white break-words">{ev.uniName}</h4>
                     <span className={`ar-badge ${ev.isEarly ? 'ar-badge-blue' : ''}`}>
-                      {tx(ev.type)}
+                      {t(ev.typeKey)}
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">{ev.country}</p>

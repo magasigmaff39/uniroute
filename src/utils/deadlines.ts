@@ -2,7 +2,8 @@
 // their favourite olympiads and the dates they added themselves. Official dates come straight from the
 // knowledge base; recommended ones are computed from them and are labelled as such in the UI.
 import type { ApplicantProfile, DeadlineItem, DeadlineKind, DeadlineStatus, PlannerState, TaskCategory, University } from '../types';
-import { parseRuDeadlineIso, parseRuDayMonth, daysLeft, nextRegistrationDeadline } from '../../shared/logic/dates.js';
+import { parseRuDeadlineIso, parseRuDayMonth, daysLeft, nextRegistrationDeadline, opensAdmission } from '../../shared/logic/dates.js';
+import { needsLanguageCertificate } from '../../shared/logic/chance.js';
 import { OLYMPIAD_BY_ID } from '../../shared/data/olympiads.js';
 import { PROGRAM_BY_ID } from '../../shared/data/programs.js';
 import { GRADUATE_SCHOLARSHIPS } from '../../shared/data/graduate.js';
@@ -27,8 +28,19 @@ function noteOf(text?: string) {
   if (!text) return undefined;
   const rest = text.replace(/^\s*\d{1,2}(?:\s*[–-]\s*\d{1,2})?\s+[а-яё]+\s+\d{4}\s*/i, '').trim();
   const inner = /^\(([^()]*)\)$/.exec(rest);
-  return (inner ? inner[1] : rest) || undefined;
+  if (inner) return inner[1] || undefined;
+  // «(грант) / 25 августа (платно)» is the tail of «13–20 июля 2027 (грант) / 25 августа (платно)»: under the
+  // date it reads as a riddle, so it is told as «грант; платно — 25 августа».
+  const lead = /^\(([^()]*)\)\s*[/;]\s*(.+)$/.exec(rest);
+  if (lead) {
+    const other = /^(\d{1,2}\s+[а-яё]+)\s+\(([^()]*)\)$/i.exec(lead[2]);
+    return `${lead[1]}; ${other ? `${other[2]} — ${other[1]}` : lead[2]}`;
+  }
+  return rest || undefined;
 }
+
+/** A date carried over from the last cycle is marked «ориентир» in the base: it is shown as approximate, not official. */
+const sourceOf = (text?: string): 'official' | 'approximate' => (/ориентир|оценк/i.test(text || '') ? 'approximate' : 'official');
 
 export function statusOf(date: string | null, done: boolean, today = new Date()): DeadlineStatus {
   if (done) return 'done';
@@ -63,27 +75,27 @@ export function buildDeadlines({ profile, universities, planner, today = new Dat
     const base = { universityId: u.id, url: u.officialPortalUrl };
 
     // Application rounds
-    if (u.earlyDeadline) push({ ...base, id: `${u.id}:app-early`, kind: 'application', source: 'official', titleKey: 'dl.t.appEarly', note: noteOf(u.earlyDeadline), date: early, taskCategory: 'application' });
-    push({ ...base, id: `${u.id}:app`, kind: 'application', source: 'official', titleKey: 'dl.t.app', note: noteOf(u.regularDeadline), date: regular, taskCategory: 'application' });
+    if (u.earlyDeadline) push({ ...base, id: `${u.id}:app-early`, kind: 'application', source: sourceOf(u.earlyDeadline), titleKey: opensAdmission(u.earlyDeadline) ? 'dl.t.appStart' : 'dl.t.appEarly', note: noteOf(u.earlyDeadline), date: early, taskCategory: 'application' });
+    push({ ...base, id: `${u.id}:app`, kind: 'application', source: sourceOf(u.regularDeadline), titleKey: 'dl.t.app', note: noteOf(u.regularDeadline), date: regular, taskCategory: 'application' });
 
     // Documents: an explicit "документы до …" in the knowledge base, otherwise two weeks before the application.
     const docsText = /документ\S*\s+до\s+([^;/)]+)/i.exec(both);
     const docsDate = docsText ? parseRuDayMonth(docsText[1], year) : null;
-    if (docsDate) push({ ...base, id: `${u.id}:docs`, kind: 'documents', source: 'official', titleKey: 'dl.t.docs', date: docsDate, taskCategory: 'documents' });
+    if (docsDate) push({ ...base, id: `${u.id}:docs`, kind: 'documents', source: sourceOf(both), titleKey: 'dl.t.docs', date: docsDate, taskCategory: 'documents' });
     else if (regular) push({ ...base, id: `${u.id}:docs`, kind: 'documents', source: 'recommended', titleKey: 'dl.t.docsPrep', titleVars: { n: DOCS_LEAD_DAYS }, date: addDays(regular, -DOCS_LEAD_DAYS), taskCategory: 'documents' });
 
     // Scholarship / financial aid: a round marked as a scholarship or grant round, otherwise with the application.
     const aidRe = /стипенд|грант|scholar/i;
     const aidOfficial = u.earlyDeadline && aidRe.test(u.earlyDeadline) && early ? early : aidRe.test(u.regularDeadline) && regular ? regular : null;
-    if (aidOfficial) push({ ...base, id: `${u.id}:aid`, kind: 'scholarship', source: 'official', titleKey: 'dl.t.aid', note: u.scholarshipName, date: aidOfficial, taskCategory: 'documents' });
+    if (aidOfficial) push({ ...base, id: `${u.id}:aid`, kind: 'scholarship', source: sourceOf(both), titleKey: 'dl.t.aid', note: u.scholarshipName, date: aidOfficial, taskCategory: 'documents' });
     else if (regular) push({ ...base, id: `${u.id}:aid`, kind: 'scholarship', source: 'recommended', titleKey: 'dl.t.aidWithApp', note: u.scholarshipName, date: regular, taskCategory: 'documents' });
 
-    // Language exam, if the university asks for one (local schools and colleges select by their own tests).
-    const localSchool = u.region === 'kazakhstan' && (u.category === 'school' || u.category === 'college');
+    // Language exam, only where a certificate is part of admission: local schools and colleges select by their
+    // own tests, and universities of Kazakhstan that admit by the ЕНТ do not ask for IELTS.
     const examUploadRe = /ielts|toefl|sat|сертификат/i;
     const examOfficial = u.earlyDeadline && examUploadRe.test(u.earlyDeadline) && early ? early : examUploadRe.test(u.regularDeadline) && regular ? regular : null;
     const examDate = (explicit: string | null) => explicit || (regular ? addDays(regular, -EXAM_LEAD_DAYS) : null);
-    if (u.minIelts > 0 && !localSchool) {
+    if (u.minIelts > 0 && needsLanguageCertificate(u)) {
       const satisfied = Boolean(profile.hasIelts && profile.ieltsScore && profile.ieltsScore >= u.minIelts);
       push({ ...base, id: `${u.id}:lang`, kind: 'exam', source: examOfficial ? 'official' : 'recommended', titleKey: 'dl.t.lang', titleVars: { min: u.minIelts }, date: examDate(examOfficial), satisfied, taskCategory: 'ielts' });
     }

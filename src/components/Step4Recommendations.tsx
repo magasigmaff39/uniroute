@@ -1,23 +1,14 @@
-import React, { useMemo, useState } from 'react';
-import {
-  ArrowRight,
-  ArrowLeft,
-  Coins,
-  ExternalLink,
-  GitCompare,
-  Calendar,
-  Check,
-  Plus,
-  ChevronDown,
-  ChevronUp,
-  ShieldCheck,
-  Search,
-  SearchX,
-  Wallet,
-} from 'lucide-react';
-import { OddsBadge } from './ui/OddsBadge';
+// «Подбор»: the institutions of the base ranked for this applicant — the chosen kind and countries first, then the
+// ones that teach the chosen profession. One number per card (the estimated chance), requirements in the words of
+// the institution's own admission (the ЕНТ, a certificate, the grades), and a way out when the base has nothing.
+import { uniAltName, uniName } from '../utils/uniName';
+import { localCost } from '../utils/money';
+import React, { useMemo, useRef, useState } from 'react';
+import { ArrowRight, ArrowLeft, Coins, ExternalLink, GitCompare, Calendar, Check, Plus, ChevronDown, ChevronUp, Search, SearchX, Wallet, PencilLine, Radar as RadarIcon } from 'lucide-react';
 import { parseRuDeadlineIso } from '../../shared/logic/dates.js';
-import { estimateChance } from '../../shared/logic/chance.js';
+import { estimateChance, needsLanguageCertificate } from '../../shared/logic/chance.js';
+import { directionFit } from '../../shared/logic/match.js';
+import { searchInstitutions } from '../../shared/logic/search.js';
 import { ApplicantProfile, FitTier, TargetRegion, University } from '../types';
 import { UniversityDetails } from './UniversityDetails';
 import { UniversityCrest } from './ui/UniversityCrest';
@@ -36,6 +27,8 @@ interface Step4RecommendationsProps {
   onToggleCompare: (uniId: string) => void;
   onNext: () => void;
   onBack: () => void;
+  /** Opens the dialog where any institution can be found or typed in by hand */
+  onAddOwn?: () => void;
 }
 
 export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
@@ -45,8 +38,10 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
   onToggleCompare,
   onNext,
   onBack,
+  onAddOwn,
 }) => {
-  const [activeCategoryFilter, setActiveCategoryFilter] = useState<'all' | 'university' | 'college' | 'school'>('all');
+  // The list opens on what the applicant is choosing — a college applicant sees colleges, not 130 universities.
+  const [activeCategoryFilter, setActiveCategoryFilter] = useState<'all' | 'university' | 'college' | 'school'>(profile.targetTrack && profile.targetTrack !== 'all' ? profile.targetTrack : 'all');
   const [activeTierFilter, setActiveTierFilter] = useState<'all' | FitTier>('all');
   const [activeRegionFilter, setActiveRegionFilter] = useState<'all' | TargetRegion>('all');
   const [query, setQuery] = useState('');
@@ -56,41 +51,97 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
   const [sort, setSort] = useState<'match' | 'cost' | 'acceptance' | 'deadline'>('match');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [visibleCount, setVisibleCount] = useState<number>(12);
+  // The list is what people come for; the chance map is one press away for those who want the picture.
+  const [mapOpen, setMapOpen] = useState(false);
   const { t, tx } = useI18n();
 
-  // Any filter change starts the list from the top again.
+  // Any filter change starts the list from the top again. A filter set by hand during a search stays after it.
   const refilter = <T,>(set: (v: T) => void) => (v: T) => {
+    beforeSearch.current = null;
     set(v);
     setVisibleCount(12);
   };
 
+  // A typed name is looked up in the whole base — a college is found even while the list shows universities only.
+  // The filters step aside when the typing starts and come back when the field is cleared.
+  const beforeSearch = useRef<null | { category: typeof activeCategoryFilter; tier: typeof activeTierFilter; region: typeof activeRegionFilter; grantOnly: boolean; majorOnly: boolean; maxCost: number }>(null);
+  const searching = query.trim().length > 0;
+  const onQuery = (text: string) => {
+    const now = text.trim().length > 0;
+    if (now && !searching) {
+      beforeSearch.current = { category: activeCategoryFilter, tier: activeTierFilter, region: activeRegionFilter, grantOnly, majorOnly, maxCost };
+      setActiveCategoryFilter('all');
+      setActiveTierFilter('all');
+      setActiveRegionFilter('all');
+      setGrantOnly(false);
+      setMajorOnly(false);
+      setMaxCost(0);
+    } else if (!now && searching && beforeSearch.current) {
+      const was = beforeSearch.current;
+      beforeSearch.current = null;
+      setActiveCategoryFilter(was.category);
+      setActiveTierFilter(was.tier);
+      setActiveRegionFilter(was.region);
+      setGrantOnly(was.grantOnly);
+      setMajorOnly(was.majorOnly);
+      setMaxCost(was.maxCost);
+    }
+    setQuery(text);
+    setVisibleCount(12);
+  };
+
   const myMajors = new Set(profile.targetMajors || []);
-  const needle = query.trim().toLowerCase();
+  // «Только моё направление»: institutions that name the profession when the base has them, the broad major otherwise.
+  const bestLevel = useMemo(() => universities.reduce((best, u) => (u.category === 'school' ? best : Math.max(best, directionFit(profile, u))), 0), [universities, profile]);
+  // The same search as everywhere: Russian names, abbreviations («КазНУ», «политех»), cities, typos, the wrong layout.
+  // The place in the answer is kept: what was typed comes first, whatever kind of institution it is.
+  const found = useMemo(() => (query.trim() ? new Map(searchInstitutions(universities, query).map((u, i) => [u.id, i] as const)) : null), [universities, query]);
   const filteredUnis = universities
     .filter((uni) => {
       if (activeCategoryFilter !== 'all' && (uni.category || 'university') !== activeCategoryFilter) return false;
       if (activeTierFilter !== 'all' && uni.fitTier !== activeTierFilter) return false;
       if (activeRegionFilter !== 'all' && uni.region !== activeRegionFilter) return false;
       if (grantOnly && !uni.hasFullGrantOrScholarship) return false;
-      if (majorOnly && myMajors.size && !(uni.supportedMajors || []).some((m) => myMajors.has(m))) return false;
+      if (majorOnly && myMajors.size && directionFit(profile, uni) < (bestLevel === 2 ? 2 : 1)) return false;
       if (maxCost && uni.tuitionUSDPerYear + uni.livingCostUSDPerYear > maxCost && !uni.hasFullGrantOrScholarship) return false;
-      if (needle && !`${uni.name} ${uni.shortName} ${uni.nativeName} ${uni.city} ${uni.country}`.toLowerCase().includes(needle)) return false;
+      if (found && !found.has(uni.id)) return false;
       return true;
     })
     .sort((a, b) => {
       if (sort === 'cost') return a.tuitionUSDPerYear + a.livingCostUSDPerYear - (b.tuitionUSDPerYear + b.livingCostUSDPerYear);
       if (sort === 'acceptance') return parseFloat(b.acceptanceRate) - parseFloat(a.acceptanceRate);
       if (sort === 'deadline') return (parseRuDeadlineIso(a.regularDeadline) || '9999').localeCompare(parseRuDeadlineIso(b.regularDeadline) || '9999');
+      if (found) return (found.get(a.id) ?? 0) - (found.get(b.id) ?? 0); // a typed name: the closest match first
       return 0; // the engine's own order (track → regions → fit → chance)
     });
 
   const shownUnis = filteredUnis.slice(0, visibleCount);
+
+  /** What admission there rests on — only what is really part of it (no «IELTS 4.0+» for a college). */
+  const entryOf = (uni: University): string => {
+    if (uni.category === 'school') return t('match.entry.exam');
+    const parts: string[] = [];
+    if (uni.minUnt) parts.push(t('match.entry.unt', { n: uni.minUnt }));
+    if (needsLanguageCertificate(uni) && uni.minIelts > 0) parts.push(t('match.entry.ielts', { n: uni.minIelts }));
+    if (uni.minSat) parts.push(t('match.entry.sat', { n: uni.minSat }));
+    if (uni.category === 'college' && uni.region === 'kazakhstan') parts.unshift(t('match.entry.grades'));
+    return parts.length ? parts.join(' · ') : t('match.entry.site');
+  };
+
+  // The base does not cover every profession: say so and offer the way out instead of a list that does not fit.
+  const wantsDirection = (profile.targetMajors || []).length > 0 && activeCategoryFilter !== 'school';
+  const coverage = useMemo(() => {
+    if (!wantsDirection) return 2;
+    const pool = universities.filter((u) => (activeCategoryFilter === 'all' || (u.category || 'university') === activeCategoryFilter) && (activeRegionFilter === 'all' ? !profile.targetRegions?.length || profile.targetRegions.includes(u.region) : u.region === activeRegionFilter));
+    return pool.reduce((best, u) => Math.max(best, directionFit(profile, u)), 0);
+  }, [universities, profile, activeCategoryFilter, activeRegionFilter, wantsDirection]);
 
   // The radar shows the whole category; what the filters leave out stays on the dial, faded.
   const radarUnis = useMemo(() => radarPool(universities, activeCategoryFilter !== 'all' ? activeCategoryFilter : profile.targetTrack), [universities, activeCategoryFilter, profile.targetTrack]);
   const kept = new Set(filteredUnis.map((u) => u.id));
   const dimIds = new Set(radarUnis.filter((u) => !kept.has(u.id)).map((u) => u.id));
   const clearFilters = () => {
+    beforeSearch.current = null;
     setActiveCategoryFilter('all');
     setActiveTierFilter('all');
     setActiveRegionFilter('all');
@@ -103,26 +154,6 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
 
   return (
     <div className="space-y-6 py-4">
-
-      <ProfileRadar
-        profile={profile}
-        universities={radarUnis}
-        labelIds={selectedForCompare}
-        dimIds={dimIds}
-        actions={(point) => {
-          const on = selectedForCompare.includes(point.id);
-          return (
-            <>
-              <button type="button" onClick={() => onToggleCompare(point.id)} aria-pressed={on} className={`ar-btn flex-1 min-w-[10rem] ${on ? 'ar-btn-secondary' : 'ar-btn-primary'}`}>
-                {on ? <Check /> : <Plus />} {t(on ? 'uni.selected' : 'uni.select')}
-              </button>
-              <a href={point.uni.officialPortalUrl} target="_blank" rel="noreferrer" className="ar-btn ar-btn-quiet">
-                {t('common.officialPortal')} <ExternalLink />
-              </a>
-            </>
-          );
-        }}
-      />
 
       {/* Stage Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-1">
@@ -156,14 +187,58 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
         </div>
       </div>
 
+      {/* Nothing in the base teaches the chosen profession here: an honest note and the way to add one's own */}
+      {coverage < 2 && (
+        <div className="ar-callout flex flex-col sm:flex-row sm:items-center gap-3 animate-fadeIn">
+          <div className="flex-1 min-w-0">
+            <p className="text-sm font-semibold text-slate-900 dark:text-white">{t('match.none.title')}</p>
+            <p className="text-sm text-slate-600 dark:text-zinc-300 mt-0.5 leading-relaxed">{t('match.none.text')}</p>
+          </div>
+          {onAddOwn && (
+            <button type="button" onClick={onAddOwn} className="ar-btn ar-btn-primary ar-btn-sm shrink-0 self-start sm:self-auto">
+              <PencilLine className="w-4 h-4" /> {t('match.own')}
+            </button>
+          )}
+        </div>
+      )}
+
+      <div className="space-y-3">
+        <button type="button" onClick={() => setMapOpen((v) => !v)} aria-expanded={mapOpen} className="ar-btn ar-btn-quiet ar-btn-sm">
+          <RadarIcon className="w-4 h-4" /> {t(mapOpen ? 'match.hideMap' : 'match.showMap')}
+        </button>
+        {mapOpen && (
+          <div className="animate-fadeIn">
+            <ProfileRadar
+              profile={profile}
+              universities={radarUnis}
+              labelIds={selectedForCompare}
+              dimIds={dimIds}
+              actions={(point) => {
+                const on = selectedForCompare.includes(point.id);
+                return (
+                  <>
+                    <button type="button" onClick={() => onToggleCompare(point.id)} aria-pressed={on} className={`ar-btn flex-1 min-w-[10rem] ${on ? 'ar-btn-secondary' : 'ar-btn-primary'}`}>
+                      {on ? <Check /> : <Plus />} {t(on ? 'uni.selected' : 'uni.select')}
+                    </button>
+                    <a href={point.uni.officialPortalUrl} target="_blank" rel="noreferrer" className="ar-btn ar-btn-quiet">
+                      {t('common.officialPortal')} <ExternalLink />
+                    </a>
+                  </>
+                );
+              }}
+            />
+          </div>
+        )}
+      </div>
+
       {/* Filters Bar: Search, Categories, Tiers & Regions */}
       <div className="ar-card p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-2 pb-3 border-b border-[var(--line)]">
           <div className="relative basis-full sm:basis-auto sm:flex-1 sm:min-w-[220px]">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input value={query} onChange={(e) => refilter(setQuery)(e.target.value)} placeholder={t('unis.search')} aria-label={t('unis.search')} className="ar-input min-h-10 py-2 pl-9" />
+            <input value={query} onChange={(e) => onQuery(e.target.value)} placeholder={t('unis.search')} aria-label={t('unis.search')} className="ar-input min-h-10 py-2 pl-9" />
           </div>
-          <select value={maxCost} onChange={(e) => refilter(setMaxCost)(Number(e.target.value))} aria-label={t('unis.maxCost')} className="ar-input min-h-10 py-2 flex-1 min-w-[9rem] sm:flex-none sm:w-auto">
+          <select value={maxCost} onChange={(e) => refilter(setMaxCost)(Number(e.target.value))} aria-label={t('unis.maxCost')} className="ar-input min-h-10 py-2 flex-1 min-w-[11rem] sm:flex-none sm:w-auto">
             <option value={0}>{t('unis.maxCost')}</option>
             {[5000, 15000, 30000, 50000].map((n) => (
               <option key={n} value={n}>
@@ -171,7 +246,7 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
               </option>
             ))}
           </select>
-          <select value={sort} onChange={(e) => refilter(setSort)(e.target.value as typeof sort)} aria-label={t('unis.sort')} className="ar-input min-h-10 py-2 flex-1 min-w-[9rem] sm:flex-none sm:w-auto">
+          <select value={sort} onChange={(e) => refilter(setSort)(e.target.value as typeof sort)} aria-label={t('unis.sort')} className="ar-input min-h-10 py-2 flex-1 min-w-[11rem] sm:flex-none sm:w-auto">
             {(['match', 'cost', 'acceptance', 'deadline'] as const).map((s) => (
               <option key={s} value={s}>
                 {t(`unis.sort.${s}`)}
@@ -217,10 +292,10 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs font-medium text-slate-500 dark:text-zinc-400 mr-1">{t('steps.4.tierFilter')}</span>
             {[
-              { id: 'all', label: `${t('steps.4.all')} (${universities.length})` },
-              { id: 'Dream', label: t('uni.tier.Dream') },
-              { id: 'Target', label: t('uni.tier.Target') },
+              { id: 'all', label: t('steps.4.all') },
               { id: 'Safety', label: t('uni.tier.Safety') },
+              { id: 'Target', label: t('uni.tier.Target') },
+              { id: 'Dream', label: t('uni.tier.Dream') },
             ].map((t) => (
               <button
                 key={t.id}
@@ -256,11 +331,18 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
             ))}
           </div>
         </div>
+        <p className="text-xs text-slate-500 dark:text-zinc-400 leading-relaxed">{t(searching ? 'match.searchAll' : 'match.tierHelp')}</p>
 
       </div>
 
       {filteredUnis.length === 0 && (
-        <EmptyState icon={<SearchX className="w-5 h-5" />} title={t('radar.empty')} cta={t('radar.reset')} onClick={clearFilters} />
+        <EmptyState icon={<SearchX className="w-5 h-5" />} title={query.trim() ? t('match.notFound') : t('radar.empty')} text={query.trim() ? t('match.notFoundText') : undefined} cta={t('radar.reset')} onClick={clearFilters}>
+          {onAddOwn && query.trim() && (
+            <button type="button" onClick={onAddOwn} className="ar-btn ar-btn-secondary mt-2.5">
+              <PencilLine className="w-4 h-4" /> {t('match.own')}
+            </button>
+          )}
+        </EmptyState>
       )}
 
       {/* University Cards Grid */}
@@ -269,6 +351,7 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
           const isCompared = selectedForCompare.includes(uni.id);
           const isExpanded = expandedId === uni.id;
           const chance = estimateChance(profile, uni).probability;
+          const yearCost = uni.tuitionUSDPerYear + uni.livingCostUSDPerYear;
 
           return (
             <div
@@ -284,10 +367,11 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
                     <UniversityCrest uni={uni} size={44} rounded="rounded-lg" />
                     <div className="min-w-0">
                       <h3 className="text-base font-semibold text-slate-900 dark:text-white leading-snug">
-                        {uni.name}
+                        {uniName(uni)}
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-zinc-400 mt-0.5">
-                        {uni.nativeName} • {uni.city}, {uni.country}
+                        {uni.city}, {tx(uni.country)}
+                        {uniAltName(uni) && <> · {uniAltName(uni)}</>}
                       </p>
                     </div>
                   </div>
@@ -305,54 +389,21 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
                   <ChanceScale value={chance} className="flex-1 min-w-0 pt-0.5" />
                 </div>
 
-                {/* Badges bar */}
+                {/* Badges: what it is and whether one can study there for free */}
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="ar-badge tabular-nums">{t('uni.match', { n: uni.matchScore })}</span>
-                  <OddsBadge score={uni.matchScore} />
-                  {uni.category === 'school' && (
-                    <span className="ar-badge">
-                      {t('category.school')}
-                    </span>
-                  )}
-                  {uni.category === 'college' && (
-                    <span className="ar-badge">
-                      {t('category.college')}
-                    </span>
-                  )}
-                  {(!uni.category || uni.category === 'university') && (
-                    <span className="ar-badge">
-                      {t('category.university')}
-                    </span>
-                  )}
-                  {uni.gradeLevel && (
-                    <span className="ar-badge whitespace-normal">
-                      {uni.gradeLevel}
-                    </span>
-                  )}
-                  {uni.nationalRank && (
-                    <span className="ar-badge whitespace-normal">
-                      {uni.nationalRank}
-                    </span>
-                  )}
+                  <span className="ar-badge">{t(`pick.kind.${uni.category === 'school' || uni.category === 'college' ? uni.category : 'university'}`)}</span>
+                  {uni.gradeLevel && <span className="ar-badge whitespace-normal">{tx(uni.gradeLevel)}</span>}
                   {uni.hasFullGrantOrScholarship && (
                     <span className="ar-badge ar-badge-green">
                       <Coins className="w-3 h-3" />
-                      <span>{t('100% Грант')}</span>
-                    </span>
-                  )}
-                  {uni.campus && (
-                    <span className="ar-badge" title={t('uni.safety')}>
-                      <ShieldCheck className="w-3 h-3" />
-                      <span className="tabular-nums">{uni.campus.neighborhoodSafety}/10</span>
+                      <span>{t('match.grant')}</span>
                     </span>
                   )}
                 </div>
 
                 {/* Human-language "Why it fits" */}
                 <div className="space-y-1">
-                  <div className="ar-micro text-slate-500 dark:text-zinc-400">
-                    {t('Обоснование соответствия профилю:')}
-                  </div>
+                  <div className="ar-micro text-slate-500 dark:text-zinc-400">{t('match.why')}</div>
                   <p className="text-sm leading-relaxed text-slate-700 dark:text-zinc-300">
                     {tx(uni.whyItFits)}
                   </p>
@@ -362,29 +413,31 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
                 <dl className="grid grid-cols-2 sm:grid-cols-3 border-y border-[var(--line)] divide-[var(--line)] sm:divide-x">
                   <div className="py-3 min-w-0 col-span-2 sm:col-span-1 sm:pr-3 border-b sm:border-b-0 border-[var(--line)]">
                     <dt className="text-xs text-slate-500 dark:text-zinc-400 flex items-center gap-1">
+                      {/* A basic record carries an estimate, not the institution's price list: the label says so. */}
                       <Wallet className="w-3 h-3" /> {t('unis.costYear')}
+                      {uni.dataLevel === 'basic' && yearCost > 0 ? ` · ${t('unis.estimate')}` : ''}
                     </dt>
                     <dd>
-                      <span className="font-semibold text-slate-900 dark:text-white block text-sm mt-0.5 tabular-nums">${(uni.tuitionUSDPerYear + uni.livingCostUSDPerYear).toLocaleString('en-US')}</span>
+                      {/* Tenge for Kazakhstan — the way a family counts; the dollars of the base stay next to it. */}
+                      <span className="font-semibold text-slate-900 dark:text-white block text-sm mt-0.5 tabular-nums">
+                        {localCost(yearCost, uni, t)}
+                        {uni.region === 'kazakhstan' && yearCost > 0 && <span className="font-normal text-slate-500 dark:text-zinc-400"> ${yearCost.toLocaleString('en-US')}</span>}
+                      </span>
                       <span className="text-[11px] text-slate-500 dark:text-zinc-400 tabular-nums">
-                        {uni.tuitionUSDPerYear + uni.livingCostUSDPerYear === 0
-                          ? t('unis.costAid')
-                          : t('unis.costSplit', { tuition: `$${uni.tuitionUSDPerYear.toLocaleString('en-US')}`, living: `$${uni.livingCostUSDPerYear.toLocaleString('en-US')}` })}
+                        {yearCost === 0 ? t('unis.costAid') : t('unis.costSplit', { tuition: localCost(uni.tuitionUSDPerYear, uni, t, true), living: localCost(uni.livingCostUSDPerYear, uni, t, true) })}
                       </span>
                     </dd>
                   </div>
                   <div className="py-3 pr-3 sm:px-3 min-w-0">
-                    <dt className="text-xs text-slate-500 dark:text-zinc-400">{t('Финансирование')}</dt>
+                    <dt className="text-xs text-slate-500 dark:text-zinc-400">{t('match.funding')}</dt>
                     <dd className="font-semibold text-slate-900 dark:text-white truncate text-sm mt-0.5" title={tx(uni.scholarshipName)}>
                       {tx(uni.scholarshipName)}
                     </dd>
                   </div>
 
                   <div className="py-3 pl-3 min-w-0 border-l sm:border-l-0 border-[var(--line)]">
-                    <dt className="text-xs text-slate-500 dark:text-zinc-400">{t('Пороговые баллы')}</dt>
-                    <dd className="font-semibold text-slate-900 dark:text-white text-sm mt-0.5">
-                      IELTS {uni.minIelts}+ {uni.minSat ? `• SAT ${uni.minSat}+` : uni.minUnt ? `• ЕНТ ${uni.minUnt}+` : ''}
-                    </dd>
+                    <dt className="text-xs text-slate-500 dark:text-zinc-400">{t('match.entry')}</dt>
+                    <dd className="font-semibold text-slate-900 dark:text-white text-sm mt-0.5">{entryOf(uni)}</dd>
                   </div>
                 </dl>
 
@@ -392,11 +445,8 @@ export const Step4Recommendations: React.FC<Step4RecommendationsProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-zinc-400">
                   <div className="flex items-center gap-1.5 min-w-0">
                     <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                    <span>{t('Срок подачи')}: <strong className="font-semibold text-slate-800 dark:text-zinc-200">{tx(uni.regularDeadline)}</strong></span>
+                    <span>{t('match.deadline')}: <strong className="font-semibold text-slate-800 dark:text-zinc-200">{tx(uni.regularDeadline)}</strong></span>
                   </div>
-                  <span className="text-[11px] text-slate-500 dark:text-zinc-400">
-                    {t('Приемная кампания 2026/2027')}
-                  </span>
                 </div>
 
               </div>

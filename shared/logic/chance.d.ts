@@ -2,6 +2,8 @@ import type { ApplicantProfile, University, ChanceEstimate, ChanceFactor, FitTie
 
 export declare function normalizeGpa(gpa: number, scale: '4.0' | '5.0'): number;
 export declare function parseAcceptanceRate(rate: string | undefined): number;
+/** Whether an English certificate is part of admission there (not for ЕНТ-based universities, local schools and colleges). */
+export declare function needsLanguageCertificate(uni: Pick<University, 'region' | 'category' | 'minIelts' | 'admissions'> | null | undefined): boolean;
 export declare function estimateChance(
   profile: ApplicantProfile,
   uni: University,

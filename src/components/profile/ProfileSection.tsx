@@ -1,5 +1,6 @@
 // «Мой профиль» — the applicant's single profile and personal account in one place. Every block shows what
 // is known, what is missing and has one «Изменить» button; lists get «+ Добавить».
+import { uniShort } from '../../utils/uniName';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Trophy,
@@ -193,7 +194,7 @@ export const ProfileSection: React.FC<ProfileSectionProps> = (props) => {
                     <div key={id} className="flex items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-raised)] pl-3 pr-1.5 py-1.5">
                       <UniversityCrest uni={u} size={32} rounded="rounded-lg" />
                       <span className="flex-1 min-w-0">
-                        <span className="block text-sm font-semibold text-slate-900 dark:text-white truncate">{u.shortName}</span>
+                        <span className="block text-sm font-semibold text-slate-900 dark:text-white truncate">{uniShort(u)}</span>
                         {(plan?.program || plan?.year) && <span className="block text-xs text-slate-500 dark:text-zinc-400 truncate">{[plan.program, plan.year].filter(Boolean).join(' · ')}</span>}
                       </span>
                       <button

@@ -7,7 +7,8 @@ import { EUROPE_UNIVERSITIES } from './europe.js';
 import { ASIA_UNIVERSITIES } from './asia.js';
 import { SCHOOLS_DATABASE } from './schools.js';
 import { COLLEGES_DATABASE } from './colleges.js';
-import { EXTENDED_UNIVERSITIES, EXTENDED_SCHOOLS } from './extended.js';
+import { EXTENDED_UNIVERSITIES, EXTENDED_SCHOOLS, EXTENDED_COLLEGES } from './extended.js';
+import { INSTITUTION_NAMES, withNames } from './names.js';
 
 // Ensure category is explicitly set on all records
 const UNIVERSITY_RECORDS = [
@@ -25,7 +26,9 @@ export const UNIVERSITY_DATABASE = [
   ...SCHOOLS_DATABASE,
   ...EXTENDED_SCHOOLS,
   ...COLLEGES_DATABASE,
-];
+  ...EXTENDED_COLLEGES,
+  // Russian names and search aliases (names.js): people look an institution up by «КазНУ», not by its English name.
+].map(withNames);
 
 /** @type {Map<string, import('./schema').University>} */
 export const UNIVERSITY_BY_ID = new Map(UNIVERSITY_DATABASE.map((u) => [u.id, u]));
@@ -34,7 +37,7 @@ export const UNIVERSITY_COUNTS = {
   total: UNIVERSITY_DATABASE.length,
   universities: UNIVERSITY_RECORDS.length,
   schools: SCHOOLS_DATABASE.length + EXTENDED_SCHOOLS.length,
-  colleges: COLLEGES_DATABASE.length,
+  colleges: COLLEGES_DATABASE.length + EXTENDED_COLLEGES.length,
   kazakhstan: UNIVERSITY_DATABASE.filter((u) => u.region === 'kazakhstan').length,
   usa_canada: UNIVERSITY_DATABASE.filter((u) => u.region === 'usa_canada').length,
   europe: UNIVERSITY_DATABASE.filter((u) => u.region === 'europe').length,
@@ -55,6 +58,11 @@ export function validateUniversityDatabase() {
     if (!Array.isArray(u.supportedMajors) || u.supportedMajors.length === 0) {
       throw new Error(`University ${u.id} has no supportedMajors`);
     }
+    // Without a Russian name the institution cannot be found by what applicants type — add it to names.js.
+    if (!u.ruName) throw new Error(`University ${u.id} has no Russian name in names.js`);
+  }
+  for (const id of Object.keys(INSTITUTION_NAMES)) {
+    if (!seen.has(id)) throw new Error(`names.js names an unknown institution: ${id}`);
   }
   return true;
 }
@@ -68,4 +76,5 @@ export {
   COLLEGES_DATABASE,
   EXTENDED_UNIVERSITIES,
   EXTENDED_SCHOOLS,
+  EXTENDED_COLLEGES,
 };

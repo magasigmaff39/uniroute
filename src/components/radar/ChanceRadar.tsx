@@ -1,8 +1,10 @@
+import { uniShort } from '../../utils/uniName';
 import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nContext';
 import { useInView } from '../../hooks/useReveal';
 import { UniversityCrest } from '../ui/UniversityCrest';
+import { BrandMark, MARK_H, MARK_W } from '../ui/Brand';
 import { CENTER, RIM, RING_SAFETY, RING_TARGET, SAFETY_FROM, TARGET_FROM, VIEW, arcPath, polar, routePath, type RadarPoint, type RadarSector } from './model';
 
 interface ChanceRadarProps {
@@ -62,7 +64,7 @@ function placeCrests(points: RadarPoint[], ids: string[], selectedId: string | n
     if (!isSelected && dimIds?.has(id)) continue;
     const size = isSelected ? big : base;
     const caption = isSelected || !compact;
-    const captionW = caption ? (p.uni.shortName.length + String(p.probability).length + 2) * (isSelected ? 6.6 : 6.1) + 4 : 0;
+    const captionW = caption ? (uniShort(p.uni).length + String(p.probability).length + 2) * (isSelected ? 6.6 : 6.1) + 4 : 0;
     const x = p.x * px;
     const y = p.y * px;
     const half = Math.max(size, captionW) / 2;
@@ -120,7 +122,8 @@ export const ChanceRadar: React.FC<ChanceRadarProps> = ({ points, sectors, selec
   const animated = !reduced;
   const paused = userPaused || !inView;
   const coreR = compact ? 16 : 20;
-  const logoW = compact ? 20 : 26;
+  const logoH = compact ? 17 : 22;
+  const logoW = (logoH * MARK_W) / MARK_H;
 
   const crests = useMemo(() => placeCrests(points, labelIds, selectedId, width, compact, dimIds), [points, labelIds, selectedId, width, compact, dimIds]);
   const selected = selectedId ? points.find((p) => p.id === selectedId) : undefined;
@@ -234,7 +237,7 @@ export const ChanceRadar: React.FC<ChanceRadarProps> = ({ points, sectors, selec
         <g pointerEvents="none">
           <circle cx={CENTER} cy={CENTER} r={(coreR + 7) * k} fill="none" stroke="#ffffff" strokeOpacity="0.06" strokeWidth={k} />
           <circle cx={CENTER} cy={CENTER} r={coreR * k} fill="#0f121b" stroke="#ffffff" strokeOpacity="0.2" strokeWidth={k} />
-          <image href="/brand/uniroute-mark.png" x={CENTER - (logoW / 2) * k} y={CENTER - (logoW * k * 406) / 720 / 2} width={logoW * k} height={(logoW * k * 406) / 720} />
+          <BrandMark nested className="" color="#ffffff" capColor="#9cb0ee" x={CENTER - (logoW / 2) * k} y={CENTER - (logoH / 2) * k} width={logoW * k} height={logoH * k} />
         </g>
       </svg>
 
@@ -255,7 +258,7 @@ export const ChanceRadar: React.FC<ChanceRadarProps> = ({ points, sectors, selec
               <UniversityCrest uni={p.uni} size={Math.round(size * 0.66)} framed={false} rounded="rounded-none" />
               {caption && (
                 <span className="radar-caption" style={align === 'center' ? undefined : align === 'start' ? { left: 0, transform: 'none' } : { left: 'auto', right: 0, transform: 'none' }}>
-                  {p.uni.shortName}
+                  {uniShort(p.uni)}
                   <b>{p.probability}%</b>
                 </span>
               )}
@@ -269,7 +272,7 @@ export const ChanceRadar: React.FC<ChanceRadarProps> = ({ points, sectors, selec
               style={style}
               data-selected={isSelected}
               aria-pressed={isSelected}
-              aria-label={t('radar.node', { name: p.uni.shortName, n: p.probability, tier: t(`uni.tier.${p.tier}`) })}
+              aria-label={t('radar.node', { name: uniShort(p.uni), n: p.probability, tier: t(`uni.tier.${p.tier}`) })}
               onClick={() => onSelect(p.id)}
               onMouseEnter={() => setHovered(p.id)}
               onMouseLeave={() => setHovered((h) => (h === p.id ? null : h))}
@@ -294,7 +297,7 @@ export const ChanceRadar: React.FC<ChanceRadarProps> = ({ points, sectors, selec
             }}
           >
             <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: `var(--tier-${pill.p.tier.toLowerCase()})` }} />
-            {pill.p.uni.shortName}
+            {uniShort(pill.p.uni)}
             <span className="tabular-nums" style={{ color: `color-mix(in srgb, var(--tier-${pill.p.tier.toLowerCase()}) 55%, white)` }}>
               {pill.p.probability}%
             </span>
